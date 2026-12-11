@@ -9,29 +9,24 @@ local CoreGui = game:GetService("CoreGui")
 local VirtualUser = game:GetService("VirtualUser")
 
 local LP = Players.LocalPlayer or Players.PlayerAdded:Wait()
+local genv = (getgenv and getgenv()) or getfenv()
 
 -- 1. АВТОЗАПУСК СКРИПТА ПРИ ТЕЛЕПОРТЕ / РЕПЛЕЕ
-local env = getfenv()
-local qot = env.queue_on_teleport or (env.syn and env.syn.queue_on_teleport)
+local qot = genv.queue_on_teleport or queue_on_teleport
 if qot then
     LP.OnTeleport:Connect(function(state)
         if state == Enum.TeleportState.Started then
-            pcall(function()
-                if isfile and isfile("ntd2_autoscript.lua") then
-                    qot(readfile("ntd2_autoscript.lua"))
-                end
-            end)
+            qot('loadstring(game:HttpGet("https://raw.githubusercontent.com/M4Face/scripts/refs/heads/main/ntd2.lua"))()')
         end
     end)
 end
 
--- 2. ОБЫЧНЫЙ АНТИ-АФК (20 МИНУТ)
+-- 2. АНТИ-АФК (20 МИНУТ)
 LP.Idled:Connect(function()
     VirtualUser:CaptureController()
     VirtualUser:ClickButton2(Vector2.new(300, 300))
 end)
 
--- Папка для хранения макросов и настроек
 local FOLDER = "NTD2_Macros"
 local CONFIG_FILE = FOLDER .. "/config.json"
 if makefolder and not isfolder(FOLDER) then makefolder(FOLDER) end
@@ -61,22 +56,21 @@ local IsRecording = false
 local RecordStartTime = 0
 local RecordedActions = {}
 local IsPlaying = false
+local statusLbl
 
--- 3. ПЕРЕХВАТ ДЕЙСТВИЙ ИГРОКА ДЛЯ ЗАПИСИ МАКРОСА
+-- 3. ПЕРЕХВАТ ДЕЙСТВИЙ ЧЕРЕЗ HOOKFUNCTION (КАК В COBALT)
+local hookReady = false
 pcall(function()
-    local hook = env.hookmetamethod
-    local getmethod = env.getnamecallmethod
-    local chkcaller = env.checkcaller
-    if hook and getmethod and chkcaller then
-        local oldNamecall
-        oldNamecall = hook(game, "__namecall", function(self, ...)
-            local method = getmethod()
-            local args = {...}
-            
-            if IsRecording and not chkcaller() and method == "InvokeServer" then
-                local rName = tostring(self.Name)
+    local hf = genv.hookfunction or hookfunction
+    if hf then
+        local dummyRF = Instance.new("RemoteFunction")
+        local oldInvoke
+        oldInvoke = hf(dummyRF.InvokeServer, function(self, ...)
+            if IsRecording and not IsPlaying and typeof(self) == "Instance" then
+                local rName = self.Name
+                local args = {...}
                 local elapsed = os.clock() - RecordStartTime
-                
+
                 if rName == "PlaceTower" and typeof(args[2]) == "Vector3" then
                     table.insert(RecordedActions, {
                         t = elapsed,
@@ -86,6 +80,7 @@ pcall(function()
                         y = args[2].Y,
                         z = args[2].Z
                     })
+                    if statusLbl then statusLbl.Text = "Записано шагов: " .. #RecordedActions end
                 elseif rName == "TowerAction" then
                     table.insert(RecordedActions, {
                         t = elapsed,
@@ -93,10 +88,13 @@ pcall(function()
                         mode = args[1],
                         id = args[2]
                     })
+                    if statusLbl then statusLbl.Text = "Записано шагов: " .. #RecordedActions end
                 end
             end
-            return oldNamecall(self, ...)
+            return oldInvoke(self, ...)
         end)
+        dummyRF:Destroy()
+        hookReady = true
     end
 end)
 
@@ -127,7 +125,7 @@ local function getMacroList()
     return list
 end
 
--- 4. СОЗДАНИЕ ИНТЕРФЕЙСА (UI)
+-- 4. ИНТЕРФЕЙС (UI)
 if CoreGui:FindFirstChild("NTD2_MacroUI") then CoreGui.NTD2_MacroUI:Destroy() end
 
 local gui = Instance.new("ScreenGui")
@@ -143,9 +141,7 @@ main.BorderSizePixel = 0
 main.Active = true
 main.Draggable = true
 main.Parent = gui
-
-local mainCorner = Instance.new("UICorner", main)
-mainCorner.CornerRadius = UDim.new(0, 10)
+Instance.new("UICorner", main).CornerRadius = UDim.new(0, 10)
 
 local title = Instance.new("TextLabel")
 title.Size = UDim2.new(1, -40, 0, 35)
@@ -181,12 +177,12 @@ minBtn.MouseButton1Click:Connect(function()
     minBtn.Text = content.Visible and "-" or "+"
 end)
 
-local statusLbl = Instance.new("TextLabel")
+statusLbl = Instance.new("TextLabel")
 statusLbl.Size = UDim2.new(1, -20, 0, 22)
 statusLbl.Position = UDim2.new(0, 10, 0, 0)
 statusLbl.BackgroundColor3 = Color3.fromRGB(32, 35, 44)
-statusLbl.Text = "Статус: Ожидание | Макрос: " .. Settings.SelectedMacro
-statusLbl.TextColor3 = Color3.fromRGB(180, 220, 255)
+statusLbl.Text = hookReady and ("Готов | Макрос: " .. Settings.SelectedMacro) or "Ошибка: инжектор без hookfunction!"
+statusLbl.TextColor3 = hookReady and Color3.fromRGB(180, 220, 255) or Color3.fromRGB(255, 100, 100)
 statusLbl.Font = Enum.Font.Gotham
 statusLbl.TextSize = 12
 statusLbl.Parent = content
@@ -196,7 +192,7 @@ local nameBox = Instance.new("TextBox")
 nameBox.Size = UDim2.new(0.62, 0, 0, 30)
 nameBox.Position = UDim2.new(0, 10, 0, 30)
 nameBox.BackgroundColor3 = Color3.fromRGB(35, 38, 48)
-nameBox.PlaceholderText = "Имя макроса (напр. farm1)"
+nameBox.PlaceholderText = "Имя макроса"
 nameBox.Text = Settings.SelectedMacro
 nameBox.TextColor3 = Color3.fromRGB(255, 255, 255)
 nameBox.Font = Enum.Font.Gotham
@@ -223,7 +219,7 @@ selectBtn.MouseButton1Click:Connect(function()
         Settings.SelectedMacro = macros[listIdx]
         nameBox.Text = Settings.SelectedMacro
         saveSettings()
-        statusLbl.Text = "Выбран макрос: " .. Settings.SelectedMacro
+        statusLbl.Text = "Выбран: " .. Settings.SelectedMacro
     else
         statusLbl.Text = "Нет сохранённых макросов!"
     end
@@ -254,7 +250,7 @@ recBtn.MouseButton1Click:Connect(function()
         RecordStartTime = os.clock()
         recBtn.BackgroundColor3 = Color3.fromRGB(220, 40, 40)
         recBtn.Text = "■ Стоп и Сохр."
-        statusLbl.Text = "Идёт запись действий..."
+        statusLbl.Text = "Запись... Ставь/качай юнитов"
     else
         recBtn.BackgroundColor3 = Color3.fromRGB(180, 50, 50)
         recBtn.Text = "● Запись: ВЫКЛ"
@@ -330,7 +326,7 @@ local info = Instance.new("TextLabel")
 info.Size = UDim2.new(1, -20, 0, 80)
 info.Position = UDim2.new(0, 10, 0, 235)
 info.BackgroundTransparency = 1
-info.Text = "1. Нажми 'Запись', расставь/качай башни, нажми 'Стоп'.\n2. Включи 'Авто-Макрос' и 'После матча: Replay'.\n3. Положи файл в папку Auto-Execute для автозапуска."
+info.Text = "1. Нажми 'Запись', ставь/качай юнитов.\n2. Нажми 'Стоп и Сохр.', включи 'Авто-Макрос'.\n3. Для автозапуска кинь ссылку в Auto-Execute."
 info.TextColor3 = Color3.fromRGB(160, 165, 180)
 info.Font = Enum.Font.Gotham
 info.TextSize = 11
@@ -338,17 +334,14 @@ info.TextWrapped = true
 info.TextYAlignment = Enum.TextYAlignment.Top
 info.Parent = content
 
--- 5. ИГРОВАЯ ЛОГИКА
 local Remotes = ReplicatedStorage:WaitForChild("Remotes", 30)
 
 task.spawn(function()
     while task.wait(2) do
         if not Remotes then continue end
-
         if Settings.AutoSpeed2x and Remotes:FindFirstChild("SpeedVote") then
             pcall(function() Remotes.SpeedVote:InvokeServer("Propose", 2) end)
         end
-
         if Settings.AutoCoins and Remotes:FindFirstChild("CoinCollect") then
             pcall(function() Remotes.CoinCollect:FireServer({1, 1}) end)
         end
@@ -361,12 +354,11 @@ task.spawn(function()
             local actions = loadMacro(Settings.SelectedMacro)
             if actions and #actions > 0 then
                 IsPlaying = true
-                statusLbl.Text = "Выполняю макрос: " .. Settings.SelectedMacro
+                statusLbl.Text = "Выполняю: " .. Settings.SelectedMacro
                 local startTime = os.clock()
 
                 for i, step in ipairs(actions) do
                     if not Settings.AutoPlay then break end
-
                     local waitTime = step.t - (os.clock() - startTime)
                     if waitTime > 0 then task.wait(waitTime) end
 
@@ -387,7 +379,7 @@ task.spawn(function()
                     end
                     statusLbl.Text = string.format("Шаг %d/%d (%s)", i, #actions, Settings.SelectedMacro)
                 end
-                statusLbl.Text = "Макрос завершён! Жду конец раунда..."
+                statusLbl.Text = "Макрос завершён! Жду финал..."
             end
         end
     end
@@ -406,7 +398,7 @@ task.spawn(function()
                         if (Settings.EndAction == "Replay" and (string.find(txt, "REPLAY") or string.find(txt, "AGAIN")))
                         or (Settings.EndAction == "Lobby" and string.find(txt, "LOBBY")) then
                             statusLbl.Text = "Нажимаю: " .. Settings.EndAction
-                            local getconns = env.getconnections
+                            local getconns = genv.getconnections or getconnections
                             if getconns then
                                 for _, c in ipairs(getconns(obj.MouseButton1Click)) do c:Fire() end
                                 for _, c in ipairs(getconns(obj.Activated)) do c:Fire() end
@@ -423,4 +415,3 @@ task.spawn(function()
         end
     end
 end)
-
