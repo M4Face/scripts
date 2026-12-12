@@ -1,4 +1,6 @@
 --!nocheck
+task.wait(8)
+
 local RunId = tostring(os.clock())
 _G.NTD2_RunId = RunId
 
@@ -588,23 +590,32 @@ end
 
 local AIR_SAFE_POS = Vector3.new(243.57, 70, -10.94)
 local handlingGift = false
-local START_DELAY = 15 -- Сколько секунд ждать после запуска перед взлётом и сбором
-local ScriptStartTime = os.clock()
+local battleStartedAt = nil
 
 local function isGameLoaded()
-    return (os.clock() - ScriptStartTime) >= START_DELAY
-end
--- Проверка: реально ли началась игра (появились ли мобы или пошла 1+ волна)
-local function isGameLoaded()
-    if getWaveSafe() >= 1 then return true end
-    local g = Workspace:FindFirstChild("Game")
-    local a = g and g:FindFirstChild("Actors")
-    local e = a and a:FindFirstChild("Entities")
-    if e and #e:GetChildren() > 0 then
-        return true
+    -- Проверяем, начался ли бой (появился хотя бы 1 враг или пошла 1+ волна)
+    local started = (getWaveSafe() >= 1)
+    if not started then
+        local g = Workspace:FindFirstChild("Game")
+        local a = g and g:FindFirstChild("Actors")
+        local e = a and a:FindFirstChild("Entities")
+        if e and #e:GetChildren() > 0 then
+            started = true
+        end
     end
+
+    if started then
+        if not battleStartedAt then
+            battleStartedAt = os.clock()
+        end
+        -- Ждём ещё 3 секунды после старта боя перед первым взлётом
+        return (os.clock() - battleStartedAt) >= 3
+    end
+
+    battleStartedAt = nil
     return false
 end
+
 
 -- Удерживаем персонажа в воздухе ТОЛЬКО после исчезновения экрана LOADING
 task.spawn(function()
