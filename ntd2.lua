@@ -972,6 +972,7 @@ task.spawn(function()
     end
 end)
 
+-- Воспроизведение макроса с защитой от вечного зависания на шаге
 task.spawn(function()
     while _G.NTD2_RunId == RunId and task.wait(1) do
         local st = genv.NTD2_RecState
@@ -992,7 +993,10 @@ task.spawn(function()
                     end
 
                     local done = false
-                    while not done and _G.NTD2_RunId == RunId and Settings.AutoPlay and not st.IsRecording do
+                    local tries = 0
+                    -- Максимум 15 попыток (~12 сек) на один шаг, чтобы макрос никогда не зависал навсегда
+                    while not done and tries < 15 and _G.NTD2_RunId == RunId and Settings.AutoPlay and not st.IsRecording do
+                        tries = tries + 1
                         local ok, res = pcall(function()
                             if step.act == "Place" and Remotes:FindFirstChild("PlaceTower") then
                                 return Remotes.PlaceTower:InvokeServer(step.slot, Vector3.new(step.x, step.y, step.z))
@@ -1017,15 +1021,18 @@ task.spawn(function()
                         if ok and not noCash then
                             done = true
                         else
-                            updateStatus(string.format("Шаг %d/%d: жду (%s)", i, #actions, resStr:sub(1, 18)), C.Accent)
+                            updateStatus(string.format("Шаг %d/%d (поп. %d/15): %s", i, #actions, tries, resStr:sub(1, 14)), C.Accent)
                             task.wait(0.8)
                         end
                     end
+
                     if done then
                         updateStatus(string.format("Шаг %d/%d выполнен", i, #actions), C.Green)
+                    else
+                        updateStatus(string.format("Шаг %d/%d пропущен (тайм-аут)", i, #actions), C.Red)
                     end
                 end
-
+                
                 st.IsPlaying = false
                 if _G.NTD2_RunId == RunId and Settings.AutoPlay then
                     updateStatus("Макрос завершён • Жду финал", C.Green)
