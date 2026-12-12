@@ -723,37 +723,32 @@ if Remotes and Remotes:FindFirstChild("CoinDrop") then
     end)
 end
 
--- Удержание в воздухе до 15 волны (не мешает, когда идёт сбор монет!)
+-- Удержание в воздухе (работает только когда персонаж НЕ собирает монеты и НЕ несёт подарок)
 task.spawn(function()
-    while _G.NTD2_RunId == RunId and task.wait(0.4) do
+    while _G.NTD2_RunId == RunId and task.wait(0.35) do
         if not isGameLoaded() then continue end
         if Settings.AutoGiftAbuse and not handlingGift and not isCollectingCoins then
-            local w = getWaveSafe()
-            if w < 15 then
-                pcall(function()
-                    local root = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
-                    if root then
-                        root.Anchored = true
-                        if (root.Position - AIR_SAFE_POS).Magnitude > 5 then
-                            root.CFrame = CFrame.new(AIR_SAFE_POS)
-                        end
+            pcall(function()
+                local root = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
+                if root then
+                    root.Anchored = true
+                    if (root.Position - AIR_SAFE_POS).Magnitude > 5 then
+                        root.CFrame = CFrame.new(AIR_SAFE_POS)
                     end
-                end)
-            end
+                end
+            end)
         end
     end
 end)
 
--- Сбор монет и пряников (временно ставит удержание в воздухе на паузу)
+-- Сбор монет и пряников (работает на всех волнах, пока не заняты руки подарком)
 task.spawn(function()
     local coinCollect = Remotes and Remotes:FindFirstChild("CoinCollect")
     local gbCollect = Remotes and Remotes:FindFirstChild("GingerbreadCollect")
     
-    while _G.NTD2_RunId == RunId and task.wait(1.5) do
+    while _G.NTD2_RunId == RunId and task.wait(1.2) do
         if Settings.AutoCollect and not handlingGift and not isPlacingStep then
             if not isGameLoaded() then continue end
-            local w = getWaveSafe()
-            if Settings.AutoGiftAbuse and w >= 15 then continue end
 
             pcall(function()
                 local cam = Workspace.CurrentCamera
@@ -763,7 +758,7 @@ task.spawn(function()
                 local gameFolder = Workspace:FindFirstChild("Game")
                 local actorsFolder = gameFolder and gameFolder:FindFirstChild("Actors")
                 local presentsFolder = actorsFolder and actorsFolder:FindFirstChild("Presents")
-                local avoidPresents = Settings.AutoGiftAbuse and (w < 15)
+                local avoidPresents = Settings.AutoGiftAbuse
 
                 local gbFolder = cam:FindFirstChild("GingerbreadDrops")
                 local hasCoins = next(activeCoins) ~= nil
@@ -772,14 +767,15 @@ task.spawn(function()
                 if not hasCoins and not hasGb then return end
 
                 isCollectingCoins = true
+                root.Anchored = false
                 local moved = false
 
+                -- 1. Сбор обычных монет
                 local coinIds = {}
                 for id, info in pairs(activeCoins) do
                     if os.clock() - info.time > 20 then
                         activeCoins[id] = nil
                     elseif not (avoidPresents and isNearAnyPresent(info.pos, presentsFolder)) then
-                        root.Anchored = false
                         root.CFrame = CFrame.new(info.pos)
                         moved = true
                         task.wait(0.08)
@@ -791,15 +787,15 @@ task.spawn(function()
                     coinCollect:FireServer(coinIds)
                 end
 
+                -- 2. Сбор пряников
                 if gbFolder then
                     local gbIds = {}
                     for _, drop in ipairs(gbFolder:GetChildren()) do
                         local part = drop:IsA("BasePart") and drop or drop:FindFirstChildWhichIsA("BasePart", true)
                         if part and not (avoidPresents and isNearAnyPresent(part.Position, presentsFolder)) then
-                            root.Anchored = false
                             root.CFrame = part.CFrame
                             moved = true
-                            task.wait(0.06)
+                            task.wait(0.07)
                             local id = tonumber(drop.Name) or drop:GetAttribute("Id") or drop:GetAttribute("ID")
                             if id then table.insert(gbIds, id) end
                         end
@@ -809,6 +805,7 @@ task.spawn(function()
                     end
                 end
 
+                -- Возврат в воздух при активном абузе подарков
                 if moved and Settings.AutoGiftAbuse then
                     root.CFrame = CFrame.new(AIR_SAFE_POS)
                     root.Anchored = true
@@ -819,6 +816,7 @@ task.spawn(function()
         end
     end
 end)
+
 local trackedPresents = {}
 task.spawn(function()
     while _G.NTD2_RunId == RunId and task.wait(0.4) do
