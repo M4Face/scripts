@@ -980,54 +980,80 @@ task.spawn(function()
     end
 end)
 
--- Воспроизведение макроса (с блокировкой помех от сбора монет во время шага)
+-- Воспроизведение макроса с ожиданием загрузки телефона и доделыванием пропущенных шагов
 task.spawn(function()
     while _G.NTD2_RunId == RunId and task.wait(1) do
         local st = genv.NTD2_RecState
         if Settings.AutoPlay and not st.IsRecording and not st.IsPlaying and Remotes then
+            -- Ждём реального старта раунда (чтобы на телефоне не пропускались шаги во время загрузки)
+            if not isGameLoaded() then
+                updateStatus("Жду загрузку карты и старт волны...", C.SubText)
+                continue
+            end
+
             local actions = loadMacro(Settings.SelectedMacro)
             if actions and #actions > 0 then
                 st.IsPlaying = true
                 updateStatus("Запуск: " .. Settings.SelectedMacro, C.Green)
                 local startTime = os.clock()
+                local skippedSteps = {}
+
+                -- Вспомогательная функция выполнения одного шага
+                local function tryExecuteStep(step)
+                    isPlacingStep = true
+                    local ok, res = pcall(function()
+                        if step.act == "Place" and Remotes:FindFirstChild("PlaceTower") then
+                            return Remotes.PlaceTower:InvokeServer(step.slot, Vector3.new(step.x, step.y, step.z))
+                        elseif step.act == "TowerAction" and Remotes:FindFirstChild("TowerAction") then
+                            return Remotes.TowerAction:InvokeServer(step.mode, step.id)
+                        elseif step.act == "ClearObstacle" and Remotes:FindFirstChild("ClearObstacle") then
+                            return Remotes.ClearObstacle:InvokeServer(step.id)
+                        end
+                        return nil
+                    end)
+                    isPlacingStep = false
+
+                    local resStr = type(res) == "table" and HttpService:JSONEncode(res) or tostring(res)
+                    local low = resStr:lower()
+                    local noCash = (res == false)
+                        or low:find("cash")
+                        or low:find("money")
+                        or low:find("afford")
+                        or low:find("enough")
+                        or (type(res) == "table" and (res.Success == false or res.Placed == false or res.Upgraded == false))
+
+                    return (ok and not noCash), resStr
+                end
 
                 for i, step in ipairs(actions) do
                     if _G.NTD2_RunId ~= RunId or not Settings.AutoPlay or st.IsRecording then break end
 
-                    local waitTime = (step.t + 0.3) - (os.clock() - startTime)
-                    if waitTime > 0 then
+                    -- Пока ждём тайминг следующего шага, пробуем доделать ранее пропущенные
+                    while _G.NTD2_RunId == RunId and Settings.AutoPlay and not st.IsRecording do
+                        local waitTime = (step.t + 0.3) - (os.clock() - startTime)
+                        if waitTime <= 0 then break end
+
+                        if #skippedSteps > 0 then
+                            for idx = #skippedSteps, 1, -1 do
+                                local old = skippedSteps[idx]
+                                local sOk = tryExecuteStep(old.data)
+                                if sOk then
+                                    table.remove(skippedSteps, idx)
+                                    updateStatus(string.format("Доделан прошлый шаг #%d!", old.num), C.Green)
+                                end
+                            end
+                        end
+
                         updateStatus(string.format("Тайминг %d/%d (%.1fс)...", i, #actions, waitTime), C.SubText)
-                        task.wait(waitTime)
+                        task.wait(math.min(0.5, waitTime))
                     end
 
                     local done = false
                     local tries = 0
                     while not done and tries < 15 and _G.NTD2_RunId == RunId and Settings.AutoPlay and not st.IsRecording do
                         tries = tries + 1
-                        isPlacingStep = true
-                        local ok, res = pcall(function()
-                            if step.act == "Place" and Remotes:FindFirstChild("PlaceTower") then
-                                return Remotes.PlaceTower:InvokeServer(step.slot, Vector3.new(step.x, step.y, step.z))
-                            elseif step.act == "TowerAction" and Remotes:FindFirstChild("TowerAction") then
-                                return Remotes.TowerAction:InvokeServer(step.mode, step.id)
-                            elseif step.act == "ClearObstacle" and Remotes:FindFirstChild("ClearObstacle") then
-                                return Remotes.ClearObstacle:InvokeServer(step.id)
-                            end
-                            return nil
-                        end)
-                        isPlacingStep = false
-
-                        local resStr = type(res) == "table" and HttpService:JSONEncode(res) or tostring(res)
-                        local low = resStr:lower()
-
-                        local noCash = (res == false)
-                            or low:find("cash")
-                            or low:find("money")
-                            or low:find("afford")
-                            or low:find("enough")
-                            or (type(res) == "table" and (res.Success == false or res.Placed == false or res.Upgraded == false))
-
-                        if ok and not noCash then
+                        local sOk, resStr = tryExecuteStep(step)
+                        if sOk then
                             done = true
                         else
                             updateStatus(string.format("Шаг %d/%d (поп. %d/15): %s", i, #actions, tries, resStr:sub(1, 14)), C.Accent)
@@ -1038,7 +1064,26 @@ task.spawn(function()
                     if done then
                         updateStatus(string.format("Шаг %d/%d выполнен", i, #actions), C.Green)
                     else
-                        updateStatus(string.format("Шаг %d/%d пропущен (тайм-аут)", i, #actions), C.Red)
+                        table.insert(skippedSteps, { num = i, data = step })
+                        updateStatus(string.format("Шаг %d/%d в очередь на повтор", i, #actions), C.Red)
+                    end
+                end
+
+                -- Финальный проход: доделываем все оставшиеся пропущенные шаги в конце макроса
+                local retryPass = 0
+                while #skippedSteps > 0 and retryPass < 20 and _G.NTD2_RunId == RunId and Settings.AutoPlay and not st.IsRecording do
+                    retryPass = retryPass + 1
+                    for idx = #skippedSteps, 1, -1 do
+                        local old = skippedSteps[idx]
+                        local sOk = tryExecuteStep(old.data)
+                        if sOk then
+                            table.remove(skippedSteps, idx)
+                            updateStatus(string.format("Доделан пропущенный шаг #%d!", old.num), C.Green)
+                        end
+                    end
+                    if #skippedSteps > 0 then
+                        updateStatus(string.format("Доделываю шаги (осталось %d)...", #skippedSteps), C.Accent)
+                        task.wait(1)
                     end
                 end
                 
