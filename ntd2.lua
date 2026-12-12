@@ -961,12 +961,11 @@ task.spawn(function()
     end
 end)
 
--- Воспроизведение макроса с ожиданием загрузки телефона и доделыванием пропущенных шагов
+-- Воспроизведение макроса: строго последовательное ожидание выполнения каждого шага
 task.spawn(function()
     while _G.NTD2_RunId == RunId and task.wait(1) do
         local st = genv.NTD2_RecState
         if Settings.AutoPlay and not st.IsRecording and not st.IsPlaying and Remotes then
-            -- Ждём реального старта раунда (чтобы на телефоне не пропускались шаги во время загрузки)
             if not isGameLoaded() then
                 updateStatus("Жду загрузку карты и старт волны...", C.SubText)
                 continue
@@ -977,9 +976,7 @@ task.spawn(function()
                 st.IsPlaying = true
                 updateStatus("Запуск: " .. Settings.SelectedMacro, C.Green)
                 local startTime = os.clock()
-                local skippedSteps = {}
 
-                -- Вспомогательная функция выполнения одного шага
                 local function tryExecuteStep(step)
                     isPlacingStep = true
                     local ok, res = pcall(function()
@@ -1009,62 +1006,27 @@ task.spawn(function()
                 for i, step in ipairs(actions) do
                     if _G.NTD2_RunId ~= RunId or not Settings.AutoPlay or st.IsRecording then break end
 
-                    -- Пока ждём тайминг следующего шага, пробуем доделать ранее пропущенные
-                    while _G.NTD2_RunId == RunId and Settings.AutoPlay and not st.IsRecording do
-                        local waitTime = (step.t + 0.3) - (os.clock() - startTime)
-                        if waitTime <= 0 then break end
-
-                        if #skippedSteps > 0 then
-                            for idx = #skippedSteps, 1, -1 do
-                                local old = skippedSteps[idx]
-                                local sOk = tryExecuteStep(old.data)
-                                if sOk then
-                                    table.remove(skippedSteps, idx)
-                                    updateStatus(string.format("Доделан прошлый шаг #%d!", old.num), C.Green)
-                                end
-                            end
-                        end
-
+                    -- Ждём базовый тайминг шага
+                    local waitTime = (step.t + 0.3) - (os.clock() - startTime)
+                    if waitTime > 0 then
                         updateStatus(string.format("Тайминг %d/%d (%.1fс)...", i, #actions, waitTime), C.SubText)
-                        task.wait(math.min(0.5, waitTime))
+                        task.wait(waitTime)
                     end
 
+                    -- Ждём выполнения текущего шага без лимита попыток и без пропусков
                     local done = false
-                    local tries = 0
-                    while not done and tries < 15 and _G.NTD2_RunId == RunId and Settings.AutoPlay and not st.IsRecording do
-                        tries = tries + 1
+                    while not done and _G.NTD2_RunId == RunId and Settings.AutoPlay and not st.IsRecording do
                         local sOk, resStr = tryExecuteStep(step)
                         if sOk then
                             done = true
                         else
-                            updateStatus(string.format("Шаг %d/%d (поп. %d/15): %s", i, #actions, tries, resStr:sub(1, 14)), C.Accent)
+                            updateStatus(string.format("Жду выполнения %d/%d (%s)...", i, #actions, resStr:sub(1, 16)), C.Accent)
                             task.wait(0.8)
                         end
                     end
 
                     if done then
                         updateStatus(string.format("Шаг %d/%d выполнен", i, #actions), C.Green)
-                    else
-                        table.insert(skippedSteps, { num = i, data = step })
-                        updateStatus(string.format("Шаг %d/%d в очередь на повтор", i, #actions), C.Red)
-                    end
-                end
-
-                -- Финальный проход: доделываем все оставшиеся пропущенные шаги в конце макроса
-                local retryPass = 0
-                while #skippedSteps > 0 and retryPass < 20 and _G.NTD2_RunId == RunId and Settings.AutoPlay and not st.IsRecording do
-                    retryPass = retryPass + 1
-                    for idx = #skippedSteps, 1, -1 do
-                        local old = skippedSteps[idx]
-                        local sOk = tryExecuteStep(old.data)
-                        if sOk then
-                            table.remove(skippedSteps, idx)
-                            updateStatus(string.format("Доделан пропущенный шаг #%d!", old.num), C.Green)
-                        end
-                    end
-                    if #skippedSteps > 0 then
-                        updateStatus(string.format("Доделываю шаги (осталось %d)...", #skippedSteps), C.Accent)
-                        task.wait(1)
                     end
                 end
                 
