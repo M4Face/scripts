@@ -1,5 +1,5 @@
 --!nocheck
-task.wait(8)
+task.wait(2)
 
 local RunId = tostring(os.clock())
 _G.NTD2_RunId = RunId
@@ -1114,6 +1114,12 @@ task.spawn(function()
             end
             
             if foundEndUI then
+                -- Полная очистка памяти перед следующим раундом (убирает лаги после 50+ каток)
+                table.clear(activeCoins)
+                table.clear(trackedPresents)
+                handlingGift = false
+                isCollectingCoins = false
+                isPlacingStep = false
                 updateStatus("Отправляю: " .. Settings.EndAction, C.Accent)
                 pcall(function()
                     if LP.Character and LP.Character:FindFirstChild("HumanoidRootPart") then
