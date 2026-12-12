@@ -587,22 +587,45 @@ local function getWaveSafe()
 end
 
 local AIR_SAFE_POS = Vector3.new(243.57, 70, -10.94)
- -- Высоко в воздухе над ёлкой, где не цепляются подарки
 local handlingGift = false
 
--- Проверка: лежит ли монета слишком близко к подарку (радиус 14 стадов)
-local function isNearAnyPresent(pos, presentsFolder)
-    if not presentsFolder then return false end
-    for _, item in ipairs(presentsFolder:GetChildren()) do
-        if item.Name == "Present" then
-            local part = item:IsA("BasePart") and item or item:FindFirstChildWhichIsA("BasePart", true)
-            if part and (part.Position - pos).Magnitude < 14 then
-                return true
+-- Проверка: исчез ли экран загрузки "LOADING WORLD"
+local function isGameLoaded()
+    if not game:IsLoaded() then return false end
+    local pGui = LP:FindFirstChild("PlayerGui")
+    if pGui then
+        for _, obj in ipairs(pGui:GetDescendants()) do
+            if obj:IsA("TextLabel") and obj.Visible then
+                local txt = obj.Text:upper()
+                if txt:find("LOADING") then
+                    return false
+                end
             end
         end
     end
-    return false
+    return true
 end
+
+-- Удерживаем персонажа в воздухе ТОЛЬКО после исчезновения экрана LOADING
+task.spawn(function()
+    while _G.NTD2_RunId == RunId and task.wait(0.5) do
+        if not isGameLoaded() then continue end
+        if Settings.AutoGiftAbuse and not handlingGift then
+            local w = getWaveSafe()
+            if w < 15 then
+                pcall(function()
+                    local root = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
+                    if root then
+                        root.Anchored = true
+                        if (root.Position - AIR_SAFE_POS).Magnitude > 5 then
+                            root.CFrame = CFrame.new(AIR_SAFE_POS)
+                        end
+                    end
+                end)
+            end
+        end
+    end
+end)
 
 -- Удерживаем персонажа в воздухе до 15 волны, чтобы не задевал подарки
 task.spawn(function()
@@ -663,9 +686,6 @@ task.spawn(function()
         if Settings.AutoCollect and not handlingGift then
             local w = getWaveSafe()
             -- Ждём старта 1-й волны, чтобы карта успела полностью прогрузиться
-            if w < 1 then
-                continue
-            end
             if Settings.AutoGiftAbuse and w >= 15 then
                 continue
             end
