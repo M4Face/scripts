@@ -589,47 +589,10 @@ end
 local AIR_SAFE_POS = Vector3.new(243.57, 70, -10.94)
 local handlingGift = false
 
--- Проверка: исчез ли экран загрузки "LOADING WORLD"
-local function isGameLoaded()
-    if not game:IsLoaded() then return false end
-    local pGui = LP:FindFirstChild("PlayerGui")
-    if pGui then
-        for _, obj in ipairs(pGui:GetDescendants()) do
-            if obj:IsA("TextLabel") and obj.Visible then
-                local txt = obj.Text:upper()
-                if txt:find("LOADING") then
-                    return false
-                end
-            end
-        end
-    end
-    return true
-end
-
 -- Удерживаем персонажа в воздухе ТОЛЬКО после исчезновения экрана LOADING
 task.spawn(function()
     while _G.NTD2_RunId == RunId and task.wait(0.5) do
         if not isGameLoaded() then continue end
-        if Settings.AutoGiftAbuse and not handlingGift then
-            local w = getWaveSafe()
-            if w < 15 then
-                pcall(function()
-                    local root = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
-                    if root then
-                        root.Anchored = true
-                        if (root.Position - AIR_SAFE_POS).Magnitude > 5 then
-                            root.CFrame = CFrame.new(AIR_SAFE_POS)
-                        end
-                    end
-                end)
-            end
-        end
-    end
-end)
-
--- Удерживаем персонажа в воздухе до 15 волны, чтобы не задевал подарки
-task.spawn(function()
-    while _G.NTD2_RunId == RunId and task.wait(0.5) do
         if Settings.AutoGiftAbuse and not handlingGift then
             local w = getWaveSafe()
             if w < 15 then
@@ -656,26 +619,6 @@ if Remotes and Remotes:FindFirstChild("CoinDrop") then
         end
     end)
 end
-
--- Удерживаем персонажа в воздухе ТОЛЬКО после старта 1-й волны (чтобы карта не ломалась при загрузке)
-task.spawn(function()
-    while _G.NTD2_RunId == RunId and task.wait(0.5) do
-        if Settings.AutoGiftAbuse and not handlingGift then
-            local w = getWaveSafe()
-            if w >= 1 and w < 15 then
-                pcall(function()
-                    local root = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
-                    if root then
-                        root.Anchored = true
-                        if (root.Position - AIR_SAFE_POS).Magnitude > 5 then
-                            root.CFrame = CFrame.new(AIR_SAFE_POS)
-                        end
-                    end
-                end)
-            end
-        end
-    end
-end)
 
 -- 1. РАБОЧИЙ АВТО-СБОР И МОНЕТ, И ПРЯНИКОВ (СТАРТУЕТ С 1-Й ВОЛНЫ)
 task.spawn(function()
