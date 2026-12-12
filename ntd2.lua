@@ -5,8 +5,8 @@ local RunId = tostring(os.clock())
 _G.NTD2_RunId = RunId
 
 pcall(function()
-    if game:GetService("CoreGui"):FindFirstChild("NTD2_ModernUI") then
-        game:GetService("CoreGui").NTD2_ModernUI:Destroy()
+    if game:GetService("CoreGui"):FindFirstChild("NTD2_ProUI") then
+        game:GetService("CoreGui").NTD2_ProUI:Destroy()
     end
 end)
 
@@ -23,6 +23,7 @@ local genv = (getgenv and getgenv()) or getfenv()
 
 local SCRIPT_URL = "https://githubusercontent.com"
 local TREE_POS = Vector3.new(251.649, 7.204, -5.193)
+local AIR_SAFE_POS = Vector3.new(243.57, 70, -10.94)
 
 if not _G.NTD2_TeleportHooked then
     _G.NTD2_TeleportHooked = true
@@ -50,6 +51,7 @@ local Settings = {
     SelectedMacro = "default",
     AutoPlay = false,
     AutoSpeed2x = true,
+    AutoAccept3x = true,
     AutoCollect = true,
     AutoGiftAbuse = false,
     EndAction = "PlayAgain"
@@ -176,203 +178,373 @@ local function getMacroList()
     return list
 end
 local C = {
-    Bg = Color3.fromRGB(18, 20, 26),
-    Header = Color3.fromRGB(24, 27, 35),
-    Card = Color3.fromRGB(26, 29, 38),
-    Border = Color3.fromRGB(45, 50, 65),
-    Accent = Color3.fromRGB(88, 101, 242),
-    Green = Color3.fromRGB(46, 204, 113),
-    Red = Color3.fromRGB(231, 76, 60),
-    Text = Color3.fromRGB(240, 242, 245),
-    SubText = Color3.fromRGB(150, 158, 175)
+    Bg = Color3.fromRGB(15, 17, 22),
+    Surface = Color3.fromRGB(22, 25, 33),
+    Card = Color3.fromRGB(28, 32, 42),
+    Border = Color3.fromRGB(52, 58, 76),
+    Accent = Color3.fromRGB(99, 102, 241),
+    Green = Color3.fromRGB(16, 185, 129),
+    Red = Color3.fromRGB(239, 68, 68),
+    Text = Color3.fromRGB(244, 246, 250),
+    SubText = Color3.fromRGB(148, 157, 178)
 }
 
 local gui = Instance.new("ScreenGui")
-gui.Name = "NTD2_ModernUI"
+gui.Name = "NTD2_ProUI"
 gui.ResetOnSpawn = false
 gui.Parent = CoreGui
 
+-- Компактная плавающая кнопка при сворачивании
+local miniPill = Instance.new("TextButton")
+miniPill.Size = UDim2.new(0, 95, 0, 34)
+miniPill.Position = UDim2.new(0.03, 0, 0.15, 0)
+miniPill.BackgroundColor3 = C.Surface
+miniPill.Text = "⚡ NTD2"
+miniPill.TextColor3 = C.Text
+miniPill.Font = Enum.Font.GothamBold
+miniPill.TextSize = 13
+miniPill.Visible = false
+miniPill.Active = true
+miniPill.Draggable = true
+miniPill.Parent = gui
+Instance.new("UICorner", miniPill).CornerRadius = UDim.new(1, 0)
+local miniStroke = Instance.new("UIStroke", miniPill)
+miniStroke.Color = C.Accent
+miniStroke.Thickness = 1.5
+
+-- Главное окно
 local main = Instance.new("Frame")
-main.Size = UDim2.new(0, 340, 0, 475)
-main.Position = UDim2.new(0.04, 0, 0.18, 0)
+main.Size = UDim2.new(0, 360, 0, 385)
+main.Position = UDim2.new(0.04, 0, 0.20, 0)
 main.BackgroundColor3 = C.Bg
 main.BorderSizePixel = 0
 main.Active = true
 main.Draggable = true
 main.Parent = gui
-Instance.new("UICorner", main).CornerRadius = UDim.new(0, 12)
+Instance.new("UICorner", main).CornerRadius = UDim.new(0, 14)
 
-local stroke = Instance.new("UIStroke", main)
-stroke.Color = C.Border
-stroke.Thickness = 1.2
+local mainStroke = Instance.new("UIStroke", main)
+mainStroke.Color = C.Border
+mainStroke.Thickness = 1.2
 
+-- Шапка окна
 local header = Instance.new("Frame")
-header.Size = UDim2.new(1, 0, 0, 42)
-header.BackgroundColor3 = C.Header
+header.Size = UDim2.new(1, 0, 0, 44)
+header.BackgroundColor3 = C.Surface
 header.BorderSizePixel = 0
 header.Parent = main
-Instance.new("UICorner", header).CornerRadius = UDim.new(0, 12)
+Instance.new("UICorner", header).CornerRadius = UDim.new(0, 14)
 
 local title = Instance.new("TextLabel")
-title.Size = UDim2.new(1, -50, 1, 0)
+title.Size = UDim2.new(0.65, 0, 1, 0)
 title.Position = UDim2.new(0, 14, 0, 0)
 title.BackgroundTransparency = 1
-title.Text = "⚡ NTD2 AutoFarm & Event"
+title.Text = "⚡ NTD2 Hub  •  v2.0"
 title.TextColor3 = C.Text
 title.Font = Enum.Font.GothamBold
 title.TextSize = 14
 title.TextXAlignment = Enum.TextXAlignment.Left
 title.Parent = header
 
-local minBtn = Instance.new("TextButton")
-minBtn.Size = UDim2.new(0, 26, 0, 26)
-minBtn.Position = UDim2.new(1, -34, 0.5, -13)
-minBtn.BackgroundColor3 = C.Card
-minBtn.Text = "–"
-minBtn.TextColor3 = C.Text
-minBtn.Font = Enum.Font.GothamBold
-minBtn.TextSize = 16
-minBtn.Parent = header
-Instance.new("UICorner", minBtn).CornerRadius = UDim.new(0, 6)
+local waveBadge = Instance.new("TextLabel")
+waveBadge.Size = UDim2.new(0, 72, 0, 22)
+waveBadge.Position = UDim2.new(1, -112, 0.5, -11)
+waveBadge.BackgroundColor3 = C.Card
+waveBadge.Text = "Волна: 0"
+waveBadge.TextColor3 = C.Accent
+waveBadge.Font = Enum.Font.GothamBold
+waveBadge.TextSize = 11
+waveBadge.Parent = header
+Instance.new("UICorner", waveBadge).CornerRadius = UDim.new(0, 6)
 
-local body = Instance.new("Frame")
-body.Size = UDim2.new(1, -24, 1, -52)
-body.Position = UDim2.new(0, 12, 0, 46)
-body.BackgroundTransparency = 1
-body.Parent = main
+local hideBtn = Instance.new("TextButton")
+hideBtn.Size = UDim2.new(0, 26, 0, 26)
+hideBtn.Position = UDim2.new(1, -34, 0.5, -13)
+hideBtn.BackgroundColor3 = C.Card
+hideBtn.Text = "–"
+hideBtn.TextColor3 = C.Text
+hideBtn.Font = Enum.Font.GothamBold
+hideBtn.TextSize = 16
+hideBtn.Parent = header
+Instance.new("UICorner", hideBtn).CornerRadius = UDim.new(0, 6)
 
-minBtn.MouseButton1Click:Connect(function()
-    body.Visible = not body.Visible
-    main.Size = body.Visible and UDim2.new(0, 340, 0, 475) or UDim2.new(0, 340, 0, 42)
-    minBtn.Text = body.Visible and "–" or "+"
+hideBtn.MouseButton1Click:Connect(function()
+    main.Visible = false
+    miniPill.Visible = true
 end)
 
-local statusCard = Instance.new("Frame")
-statusCard.Size = UDim2.new(1, 0, 0, 30)
-statusCard.BackgroundColor3 = C.Card
-statusCard.Parent = body
-Instance.new("UICorner", statusCard).CornerRadius = UDim.new(0, 8)
+miniPill.MouseButton1Click:Connect(function()
+    miniPill.Visible = false
+    main.Visible = true
+end)
+
+-- Панель статуса
+local statusBar = Instance.new("Frame")
+statusBar.Size = UDim2.new(1, -24, 0, 28)
+statusBar.Position = UDim2.new(0, 12, 0, 50)
+statusBar.BackgroundColor3 = C.Surface
+statusBar.Parent = main
+Instance.new("UICorner", statusBar).CornerRadius = UDim.new(0, 8)
 
 local statusDot = Instance.new("Frame")
 statusDot.Size = UDim2.new(0, 8, 0, 8)
 statusDot.Position = UDim2.new(0, 10, 0.5, -4)
 statusDot.BackgroundColor3 = hookReady and C.Green or C.Red
-statusDot.Parent = statusCard
+statusDot.Parent = statusBar
 Instance.new("UICorner", statusDot).CornerRadius = UDim.new(1, 0)
 
 local statusLbl = Instance.new("TextLabel")
-statusLbl.Size = UDim2.new(1, -28, 1, 0)
+statusLbl.Size = UDim2.new(1, -26, 1, 0)
 statusLbl.Position = UDim2.new(0, 24, 0, 0)
 statusLbl.BackgroundTransparency = 1
-statusLbl.Text = hookReady and ("Активен: " .. Settings.SelectedMacro) or "Ошибка хука инжектора"
+statusLbl.Text = hookReady and ("Готов • Макрос: " .. Settings.SelectedMacro) or "Ошибка хука!"
 statusLbl.TextColor3 = C.Text
 statusLbl.Font = Enum.Font.Gotham
-statusLbl.TextSize = 12
+statusLbl.TextSize = 11
 statusLbl.TextXAlignment = Enum.TextXAlignment.Left
-statusLbl.Parent = statusCard
+statusLbl.Parent = statusBar
 
 updateStatus = function(txt, col)
     statusLbl.Text = txt
     if col then statusDot.BackgroundColor3 = col end
 end
 
-local macroCard = Instance.new("Frame")
-macroCard.Size = UDim2.new(1, 0, 0, 136)
-macroCard.Position = UDim2.new(0, 0, 0, 38)
-macroCard.BackgroundColor3 = C.Card
-macroCard.Parent = body
-Instance.new("UICorner", macroCard).CornerRadius = UDim.new(0, 8)
+-- Переключатель вкладок
+local tabBar = Instance.new("Frame")
+tabBar.Size = UDim2.new(1, -24, 0, 32)
+tabBar.Position = UDim2.new(0, 12, 0, 84)
+tabBar.BackgroundColor3 = C.Surface
+tabBar.Parent = main
+Instance.new("UICorner", tabBar).CornerRadius = UDim.new(0, 8)
 
-local mTitle = Instance.new("TextLabel")
-mTitle.Size = UDim2.new(1, -20, 0, 24)
-mTitle.Position = UDim2.new(0, 10, 0, 4)
-mTitle.BackgroundTransparency = 1
-mTitle.Text = "УПРАВЛЕНИЕ МАКРОСОМ"
-mTitle.TextColor3 = C.SubText
-mTitle.Font = Enum.Font.GothamBold
-mTitle.TextSize = 10
-mTitle.TextXAlignment = Enum.TextXAlignment.Left
-mTitle.Parent = macroCard
+local tab1Btn = Instance.new("TextButton")
+tab1Btn.Size = UDim2.new(0.5, -4, 1, -6)
+tab1Btn.Position = UDim2.new(0, 3, 0, 3)
+tab1Btn.BackgroundColor3 = C.Accent
+tab1Btn.Text = "🎬 Макросы"
+tab1Btn.TextColor3 = C.Text
+tab1Btn.Font = Enum.Font.GothamBold
+tab1Btn.TextSize = 12
+tab1Btn.Parent = tabBar
+Instance.new("UICorner", tab1Btn).CornerRadius = UDim.new(0, 6)
 
+local tab2Btn = Instance.new("TextButton")
+tab2Btn.Size = UDim2.new(0.5, -4, 1, -6)
+tab2Btn.Position = UDim2.new(0.5, 1, 0, 3)
+tab2Btn.BackgroundTransparency = 1
+tab2Btn.Text = "💎 Фарм и Ивент"
+tab2Btn.TextColor3 = C.SubText
+tab2Btn.Font = Enum.Font.GothamBold
+tab2Btn.TextSize = 12
+tab2Btn.Parent = tabBar
+Instance.new("UICorner", tab2Btn).CornerRadius = UDim.new(0, 6)
+
+local page1 = Instance.new("Frame")
+page1.Size = UDim2.new(1, -24, 1, -126)
+page1.Position = UDim2.new(0, 12, 0, 122)
+page1.BackgroundTransparency = 1
+page1.Parent = main
+
+local page2 = Instance.new("Frame")
+page2.Size = UDim2.new(1, -24, 1, -126)
+page2.Position = UDim2.new(0, 12, 0, 122)
+page2.BackgroundTransparency = 1
+page2.Visible = false
+page2.Parent = main
+
+tab1Btn.MouseButton1Click:Connect(function()
+    page1.Visible = true
+    page2.Visible = false
+    tab1Btn.BackgroundTransparency = 0
+    tab1Btn.BackgroundColor3 = C.Accent
+    tab1Btn.TextColor3 = C.Text
+    tab2Btn.BackgroundTransparency = 1
+    tab2Btn.TextColor3 = C.SubText
+end)
+
+tab2Btn.MouseButton1Click:Connect(function()
+    page1.Visible = false
+    page2.Visible = true
+    tab2Btn.BackgroundTransparency = 0
+    tab2Btn.BackgroundColor3 = C.Accent
+    tab2Btn.TextColor3 = C.Text
+    tab1Btn.BackgroundTransparency = 1
+    tab1Btn.TextColor3 = C.SubText
+end)
+
+-- Функция красивого тумблера
+local function createSwitch(parent, labelText, yPos, settingKey)
+    local row = Instance.new("Frame")
+    row.Size = UDim2.new(1, 0, 0, 36)
+    row.Position = UDim2.new(0, 0, 0, yPos)
+    row.BackgroundColor3 = C.Surface
+    row.Parent = parent
+    Instance.new("UICorner", row).CornerRadius = UDim.new(0, 8)
+
+    local lbl = Instance.new("TextLabel")
+    lbl.Size = UDim2.new(1, -60, 1, 0)
+    lbl.Position = UDim2.new(0, 12, 0, 0)
+    lbl.BackgroundTransparency = 1
+    lbl.Text = labelText
+    lbl.TextColor3 = C.Text
+    lbl.Font = Enum.Font.GothamBold
+    lbl.TextSize = 12
+    lbl.TextXAlignment = Enum.TextXAlignment.Left
+    lbl.Parent = row
+
+    local pill = Instance.new("TextButton")
+    pill.Size = UDim2.new(0, 42, 0, 22)
+    pill.Position = UDim2.new(1, -52, 0.5, -11)
+    pill.BackgroundColor3 = Settings[settingKey] and C.Green or C.Card
+    pill.Text = ""
+    pill.Parent = row
+    Instance.new("UICorner", pill).CornerRadius = UDim.new(1, 0)
+
+    local knob = Instance.new("Frame")
+    knob.Size = UDim2.new(0, 16, 0, 16)
+    knob.Position = Settings[settingKey] and UDim2.new(1, -19, 0.5, -8) or UDim2.new(0, 3, 0.5, -8)
+    knob.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+    knob.Parent = pill
+    Instance.new("UICorner", knob).CornerRadius = UDim.new(1, 0)
+
+    pill.MouseButton1Click:Connect(function()
+        Settings[settingKey] = not Settings[settingKey]
+        saveSettings()
+        local state = Settings[settingKey]
+        if settingKey == "AutoPlay" and not state then
+            genv.NTD2_RecState.IsPlaying = false
+        end
+        TweenService:Create(pill, TweenInfo.new(0.16), {
+            BackgroundColor3 = state and C.Green or C.Card
+        }):Play()
+        TweenService:Create(knob, TweenInfo.new(0.16), {
+            Position = state and UDim2.new(1, -19, 0.5, -8) or UDim2.new(0, 3, 0.5, -8)
+        }):Play()
+    end)
+end
+
+-- === ВКЛАДКА 1: МАКРОСЫ ===
 local newBox = Instance.new("TextBox")
-newBox.Size = UDim2.new(1, -86, 0, 28)
-newBox.Position = UDim2.new(0, 10, 0, 28)
-newBox.BackgroundColor3 = C.Bg
-newBox.PlaceholderText = "Имя нового макроса..."
+newBox.Size = UDim2.new(1, -86, 0, 32)
+newBox.Position = UDim2.new(0, 0, 0, 0)
+newBox.BackgroundColor3 = C.Surface
+newBox.PlaceholderText = "Новый макрос..."
 newBox.Text = ""
 newBox.TextColor3 = C.Text
 newBox.PlaceholderColor3 = C.SubText
 newBox.Font = Enum.Font.Gotham
 newBox.TextSize = 12
-newBox.Parent = macroCard
-Instance.new("UICorner", newBox).CornerRadius = UDim.new(0, 6)
+newBox.Parent = page1
+Instance.new("UICorner", newBox).CornerRadius = UDim.new(0, 8)
 
 local createBtn = Instance.new("TextButton")
-createBtn.Size = UDim2.new(0, 62, 0, 28)
-createBtn.Position = UDim2.new(1, -72, 0, 28)
+createBtn.Size = UDim2.new(0, 80, 0, 32)
+createBtn.Position = UDim2.new(1, -80, 0, 0)
 createBtn.BackgroundColor3 = C.Accent
 createBtn.Text = "+ Создать"
 createBtn.TextColor3 = C.Text
 createBtn.Font = Enum.Font.GothamBold
-createBtn.TextSize = 11
-createBtn.Parent = macroCard
-Instance.new("UICorner", createBtn).CornerRadius = UDim.new(0, 6)
+createBtn.TextSize = 12
+createBtn.Parent = page1
+Instance.new("UICorner", createBtn).CornerRadius = UDim.new(0, 8)
 
 local dropBtn = Instance.new("TextButton")
-dropBtn.Size = UDim2.new(1, -52, 0, 28)
-dropBtn.Position = UDim2.new(0, 10, 0, 62)
-dropBtn.BackgroundColor3 = C.Bg
+dropBtn.Size = UDim2.new(1, -40, 0, 32)
+dropBtn.Position = UDim2.new(0, 0, 0, 38)
+dropBtn.BackgroundColor3 = C.Surface
 dropBtn.Text = "  📂 " .. Settings.SelectedMacro .. "  ▼"
 dropBtn.TextColor3 = C.Text
 dropBtn.Font = Enum.Font.GothamBold
 dropBtn.TextSize = 12
 dropBtn.TextXAlignment = Enum.TextXAlignment.Left
-dropBtn.Parent = macroCard
-Instance.new("UICorner", dropBtn).CornerRadius = UDim.new(0, 6)
+dropBtn.Parent = page1
+Instance.new("UICorner", dropBtn).CornerRadius = UDim.new(0, 8)
 
 local delBtn = Instance.new("TextButton")
-delBtn.Size = UDim2.new(0, 28, 0, 28)
-delBtn.Position = UDim2.new(1, -38, 0, 62)
-delBtn.BackgroundColor3 = Color3.fromRGB(60, 30, 35)
+delBtn.Size = UDim2.new(0, 34, 0, 32)
+delBtn.Position = UDim2.new(1, -34, 0, 38)
+delBtn.BackgroundColor3 = Color3.fromRGB(65, 30, 35)
 delBtn.Text = "🗑"
 delBtn.TextColor3 = C.Red
 delBtn.Font = Enum.Font.GothamBold
-delBtn.TextSize = 13
-delBtn.Parent = macroCard
-Instance.new("UICorner", delBtn).CornerRadius = UDim.new(0, 6)
+delBtn.TextSize = 14
+delBtn.Parent = page1
+Instance.new("UICorner", delBtn).CornerRadius = UDim.new(0, 8)
 
 local recBtn = Instance.new("TextButton")
-recBtn.Size = UDim2.new(1, -20, 0, 32)
-recBtn.Position = UDim2.new(0, 10, 0, 96)
-recBtn.BackgroundColor3 = Color3.fromRGB(190, 55, 55)
+recBtn.Size = UDim2.new(1, 0, 0, 34)
+recBtn.Position = UDim2.new(0, 0, 0, 76)
+recBtn.BackgroundColor3 = Color3.fromRGB(190, 50, 55)
 recBtn.Text = "● Записать на [" .. Settings.SelectedMacro .. "]"
 recBtn.TextColor3 = C.Text
 recBtn.Font = Enum.Font.GothamBold
 recBtn.TextSize = 12
-recBtn.Parent = macroCard
-Instance.new("UICorner", recBtn).CornerRadius = UDim.new(0, 6)
+recBtn.Parent = page1
+Instance.new("UICorner", recBtn).CornerRadius = UDim.new(0, 8)
+
+createSwitch(page1, "▶ Воспроизводить макрос", 118, "AutoPlay")
+
+local endRow = Instance.new("Frame")
+endRow.Size = UDim2.new(1, 0, 0, 36)
+endRow.Position = UDim2.new(0, 0, 0, 160)
+endRow.BackgroundColor3 = C.Surface
+endRow.Parent = page1
+Instance.new("UICorner", endRow).CornerRadius = UDim.new(0, 8)
+
+local endLbl = Instance.new("TextLabel")
+endLbl.Size = UDim2.new(0.5, 0, 1, 0)
+endLbl.Position = UDim2.new(0, 12, 0, 0)
+endLbl.BackgroundTransparency = 1
+endLbl.Text = "После матча:"
+endLbl.TextColor3 = C.Text
+endLbl.Font = Enum.Font.GothamBold
+endLbl.TextSize = 12
+endLbl.TextXAlignment = Enum.TextXAlignment.Left
+endLbl.Parent = endRow
+
+local endCycleBtn = Instance.new("TextButton")
+endCycleBtn.Size = UDim2.new(0.42, 0, 0, 26)
+endCycleBtn.Position = UDim2.new(0.55, 0, 0.5, -13)
+endCycleBtn.BackgroundColor3 = C.Accent
+endCycleBtn.Text = Settings.EndAction
+endCycleBtn.TextColor3 = C.Text
+endCycleBtn.Font = Enum.Font.GothamBold
+endCycleBtn.TextSize = 12
+endCycleBtn.Parent = endRow
+Instance.new("UICorner", endCycleBtn).CornerRadius = UDim.new(0, 6)
+
+local endModes = {"PlayAgain", "Lobby", "None"}
+endCycleBtn.MouseButton1Click:Connect(function()
+    local idx = table.find(endModes, Settings.EndAction) or 1
+    Settings.EndAction = endModes[(idx % #endModes) + 1]
+    saveSettings()
+    endCycleBtn.Text = Settings.EndAction
+end)
 
 local dropList = Instance.new("ScrollingFrame")
-dropList.Size = UDim2.new(1, -52, 0, 110)
-dropList.Position = UDim2.new(0, 10, 0, 92)
-dropList.BackgroundColor3 = Color3.fromRGB(15, 17, 22)
+dropList.Size = UDim2.new(1, -40, 0, 115)
+dropList.Position = UDim2.new(0, 0, 0, 72)
+dropList.BackgroundColor3 = C.Bg
 dropList.BorderSizePixel = 0
 dropList.Visible = false
 dropList.ZIndex = 10
 dropList.ScrollBarThickness = 3
-dropList.Parent = macroCard
-Instance.new("UICorner", dropList).CornerRadius = UDim.new(0, 6)
-Instance.new("UIStroke", dropList).Color = C.Border
+dropList.Parent = page1
+Instance.new("UICorner", dropList).CornerRadius = UDim.new(0, 8)
+Instance.new("UIStroke", dropList).Color = C.Accent
 
 local listLayout = Instance.new("UIListLayout", dropList)
 listLayout.Padding = UDim.new(0, 2)
 
 local function syncMacroUI(mName)
-    dropBtn.Text = "  📂 " .. mName .. "  ▼"
+    local acts = loadMacro(mName)
+    local count = acts and #acts or 0
+    dropBtn.Text = string.format("  📂 %s (%d шагов)  ▼", mName, count)
     if not genv.NTD2_RecState.IsRecording then
         recBtn.Text = "● Записать на [" .. mName .. "]"
     end
 end
+syncMacroUI(Settings.SelectedMacro)
 
 local function refreshDropdown()
     for _, ch in ipairs(dropList:GetChildren()) do
@@ -380,13 +552,14 @@ local function refreshDropdown()
     end
     local macros = getMacroList()
     if #macros == 0 then macros = {"default"} end
-    dropList.CanvasSize = UDim2.new(0, 0, 0, #macros * 26)
+    dropList.CanvasSize = UDim2.new(0, 0, 0, #macros * 28)
     
     for _, mName in ipairs(macros) do
+        local acts = loadMacro(mName)
         local item = Instance.new("TextButton")
-        item.Size = UDim2.new(1, 0, 0, 24)
-        item.BackgroundColor3 = (mName == Settings.SelectedMacro) and C.Accent or C.Card
-        item.Text = "  " .. mName
+        item.Size = UDim2.new(1, 0, 0, 26)
+        item.BackgroundColor3 = (mName == Settings.SelectedMacro) and C.Accent or C.Surface
+        item.Text = string.format("  %s  (%d шагов)", mName, acts and #acts or 0)
         item.TextColor3 = C.Text
         item.Font = Enum.Font.Gotham
         item.TextSize = 12
@@ -431,7 +604,7 @@ delBtn.MouseButton1Click:Connect(function()
     saveSettings()
     syncMacroUI(Settings.SelectedMacro)
     dropList.Visible = false
-    updateStatus("Удалён. Выбран: " .. Settings.SelectedMacro, C.Red)
+    updateStatus("Удалён • Выбран: " .. Settings.SelectedMacro, C.Red)
 end)
 
 recBtn.MouseButton1Click:Connect(function()
@@ -443,124 +616,47 @@ recBtn.MouseButton1Click:Connect(function()
         st.StartTime = os.clock()
         recBtn.BackgroundColor3 = C.Red
         recBtn.Text = "■ Остановить и сохранить"
-        updateStatus("Идёт запись в " .. Settings.SelectedMacro .. "...", C.Red)
+        updateStatus("Запись в " .. Settings.SelectedMacro .. "...", C.Red)
     else
-        recBtn.BackgroundColor3 = Color3.fromRGB(190, 55, 55)
-        recBtn.Text = "● Записать на [" .. Settings.SelectedMacro .. "]"
+        recBtn.BackgroundColor3 = Color3.fromRGB(190, 50, 55)
         local ok, cName = saveMacro(Settings.SelectedMacro)
+        syncMacroUI(cName)
         if ok then
             updateStatus("Сохранено (" .. #st.Actions .. " шагов) в " .. cName, C.Green)
         else
-            updateStatus("Ошибка сохранения файла!", C.Red)
+            updateStatus("Ошибка сохранения!", C.Red)
         end
     end
 end)
-local togglesCard = Instance.new("Frame")
-togglesCard.Size = UDim2.new(1, 0, 0, 238)
-togglesCard.Position = UDim2.new(0, 0, 0, 182)
-togglesCard.BackgroundColor3 = C.Card
-togglesCard.Parent = body
-Instance.new("UICorner", togglesCard).CornerRadius = UDim.new(0, 8)
 
-local function createSwitch(labelText, yPos, settingKey)
-    local row = Instance.new("Frame")
-    row.Size = UDim2.new(1, -20, 0, 34)
-    row.Position = UDim2.new(0, 10, 0, yPos)
-    row.BackgroundTransparency = 1
-    row.Parent = togglesCard
+-- === ВКЛАДКА 2: ФАРМ И ИВЕНТ ===
+createSwitch(page2, "⚡ Авто-скорость x2 (Предлагать)", 0, "AutoSpeed2x")
+createSwitch(page2, "🚀 Авто-принятие x3 (Соглашаться)", 42, "AutoAccept3x")
+createSwitch(page2, "💰 Авто-сбор монет и пряников", 84, "AutoCollect")
+createSwitch(page2, "🎄 Абуз подарка на 15 волне (26с)", 126, "AutoGiftAbuse")
 
-    local lbl = Instance.new("TextLabel")
-    lbl.Size = UDim2.new(1, -55, 1, 0)
-    lbl.BackgroundTransparency = 1
-    lbl.Text = labelText
-    lbl.TextColor3 = C.Text
-    lbl.Font = Enum.Font.GothamBold
-    lbl.TextSize = 13
-    lbl.TextXAlignment = Enum.TextXAlignment.Left
-    lbl.Parent = row
+local resetPosBtn = Instance.new("TextButton")
+resetPosBtn.Size = UDim2.new(1, 0, 0, 34)
+resetPosBtn.Position = UDim2.new(0, 0, 0, 172)
 
-    local pill = Instance.new("TextButton")
-    pill.Size = UDim2.new(0, 44, 0, 22)
-    pill.Position = UDim2.new(1, -44, 0.5, -11)
-    pill.BackgroundColor3 = Settings[settingKey] and C.Green or Color3.fromRGB(55, 60, 75)
-    pill.Text = ""
-    pill.Parent = row
-    Instance.new("UICorner", pill).CornerRadius = UDim.new(1, 0)
+resetPosBtn.BackgroundColor3 = C.Card
+resetPosBtn.Text = "⬇ Вернуть персонажа на землю"
+resetPosBtn.TextColor3 = C.Text
+resetPosBtn.Font = Enum.Font.GothamBold
+resetPosBtn.TextSize = 12
+resetPosBtn.Parent = page2
+Instance.new("UICorner", resetPosBtn).CornerRadius = UDim.new(0, 8)
 
-    local knob = Instance.new("Frame")
-    knob.Size = UDim2.new(0, 18, 0, 18)
-    knob.Position = Settings[settingKey] and UDim2.new(1, -20, 0.5, -9) or UDim2.new(0, 2, 0.5, -9)
-    knob.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-    knob.Parent = pill
-    Instance.new("UICorner", knob).CornerRadius = UDim.new(1, 0)
-
-    pill.MouseButton1Click:Connect(function()
-        Settings[settingKey] = not Settings[settingKey]
-        saveSettings()
-        local state = Settings[settingKey]
-        if settingKey == "AutoPlay" and not state then
-            genv.NTD2_RecState.IsPlaying = false
+resetPosBtn.MouseButton1Click:Connect(function()
+    pcall(function()
+        local r = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
+        if r then
+            r.Anchored = false
+            r.CFrame = CFrame.new(TREE_POS + Vector3.new(5, 2, 5))
         end
-        TweenService:Create(pill, TweenInfo.new(0.18), {
-            BackgroundColor3 = state and C.Green or Color3.fromRGB(55, 60, 75)
-        }):Play()
-        TweenService:Create(knob, TweenInfo.new(0.18), {
-            Position = state and UDim2.new(1, -20, 0.5, -9) or UDim2.new(0, 2, 0.5, -9)
-        }):Play()
     end)
-end
-
-createSwitch("Воспроизводить макрос", 8, "AutoPlay")
-createSwitch("Авто-скорость x2", 44, "AutoSpeed2x")
-createSwitch("Авто-сбор монет и пряников", 80, "AutoCollect")
-createSwitch("Абуз подарка с 14 волны", 116, "AutoGiftAbuse")
-
-local endRow = Instance.new("Frame")
-endRow.Size = UDim2.new(1, -20, 0, 38)
-endRow.Position = UDim2.new(0, 10, 0, 158)
-endRow.BackgroundTransparency = 1
-endRow.Parent = togglesCard
-
-local endLbl = Instance.new("TextLabel")
-endLbl.Size = UDim2.new(0.48, 0, 1, 0)
-endLbl.BackgroundTransparency = 1
-endLbl.Text = "Конец матча:"
-endLbl.TextColor3 = C.Text
-endLbl.Font = Enum.Font.GothamBold
-endLbl.TextSize = 13
-endLbl.TextXAlignment = Enum.TextXAlignment.Left
-endLbl.Parent = endRow
-
-local endCycleBtn = Instance.new("TextButton")
-endCycleBtn.Size = UDim2.new(0.5, 0, 0, 28)
-endCycleBtn.Position = UDim2.new(0.5, 0, 0.5, -14)
-endCycleBtn.BackgroundColor3 = C.Accent
-endCycleBtn.Text = Settings.EndAction
-endCycleBtn.TextColor3 = C.Text
-endCycleBtn.Font = Enum.Font.GothamBold
-endCycleBtn.TextSize = 12
-endCycleBtn.Parent = endRow
-Instance.new("UICorner", endCycleBtn).CornerRadius = UDim.new(0, 6)
-
-local endModes = {"PlayAgain", "Lobby", "None"}
-endCycleBtn.MouseButton1Click:Connect(function()
-    local idx = table.find(endModes, Settings.EndAction) or 1
-    Settings.EndAction = endModes[(idx % #endModes) + 1]
-    saveSettings()
-    endCycleBtn.Text = Settings.EndAction
+    updateStatus("Персонаж возвращён на землю", C.Accent)
 end)
-
-local hint = Instance.new("TextLabel")
-hint.Size = UDim2.new(1, -20, 0, 30)
-hint.Position = UDim2.new(0, 10, 0, 200)
-hint.BackgroundTransparency = 1
-hint.Text = "Сбор из Camera.Drops + точный детект 14 волны."
-hint.TextColor3 = C.SubText
-hint.Font = Enum.Font.Gotham
-hint.TextSize = 11
-hint.TextXAlignment = Enum.TextXAlignment.Left
-hint.Parent = togglesCard
-
 local Remotes = ReplicatedStorage:WaitForChild("Remotes", 30)
 
 local currentWave = 0
@@ -568,7 +664,10 @@ if Remotes and Remotes:FindFirstChild("WaveThreats") then
     Remotes.WaveThreats.OnClientEvent:Connect(function(waveNum)
         if _G.NTD2_RunId == RunId then
             local num = tonumber(waveNum)
-            if num then currentWave = num end
+            if num then
+                currentWave = num
+                waveBadge.Text = "Волна: " .. num
+            end
         end
     end)
 end
@@ -581,19 +680,21 @@ local function getWaveSafe()
         for _, lbl in ipairs(pGui:GetDescendants()) do
             if lbl:IsA("TextLabel") and lbl.Visible then
                 local num = lbl.Text:match("(%d+)%s*/%s*15") or lbl.Text:lower():match("wave%s*:?%s*(%d+)")
-                if num then return tonumber(num) or 0 end
+                if num then
+                    local n = tonumber(num) or 0
+                    if n > 0 then waveBadge.Text = "Волна: " .. n end
+                    return n
+                end
             end
         end
     end
     return 0
 end
 
-local AIR_SAFE_POS = Vector3.new(243.57, 70, -10.94)
 local handlingGift = false
 local battleStartedAt = nil
 
 local function isGameLoaded()
-    -- Проверяем, начался ли бой (появился хотя бы 1 враг или пошла 1+ волна)
     local started = (getWaveSafe() >= 1)
     if not started then
         local g = Workspace:FindFirstChild("Game")
@@ -608,7 +709,6 @@ local function isGameLoaded()
         if not battleStartedAt then
             battleStartedAt = os.clock()
         end
-        -- Ждём ещё 3 секунды после старта боя перед первым взлётом
         return (os.clock() - battleStartedAt) >= 3
     end
 
@@ -616,8 +716,28 @@ local function isGameLoaded()
     return false
 end
 
+local function isNearAnyPresent(pos, presentsFolder)
+    if not presentsFolder then return false end
+    for _, item in ipairs(presentsFolder:GetChildren()) do
+        if item.Name == "Present" then
+            local part = item:IsA("BasePart") and item or item:FindFirstChildWhichIsA("BasePart", true)
+            if part and (part.Position - pos).Magnitude < 14 then
+                return true
+            end
+        end
+    end
+    return false
+end
 
--- Удерживаем персонажа в воздухе ТОЛЬКО после исчезновения экрана LOADING
+local activeCoins = {}
+if Remotes and Remotes:FindFirstChild("CoinDrop") then
+    Remotes.CoinDrop.OnClientEvent:Connect(function(dropId, amount, dropPos)
+        if _G.NTD2_RunId == RunId and dropId and typeof(dropPos) == "Vector3" then
+            activeCoins[dropId] = { pos = dropPos, time = os.clock() }
+        end
+    end)
+end
+
 task.spawn(function()
     while _G.NTD2_RunId == RunId and task.wait(0.5) do
         if not isGameLoaded() then continue end
@@ -638,28 +758,15 @@ task.spawn(function()
     end
 end)
 
--- Кэш точных координат и ID обычных монет из сетевых пакетов сервера
-local activeCoins = {}
-if Remotes and Remotes:FindFirstChild("CoinDrop") then
-    Remotes.CoinDrop.OnClientEvent:Connect(function(dropId, amount, dropPos)
-        if _G.NTD2_RunId == RunId and dropId and typeof(dropPos) == "Vector3" then
-            activeCoins[dropId] = { pos = dropPos, time = os.clock() }
-        end
-    end)
-end
-
--- 1. РАБОЧИЙ АВТО-СБОР И МОНЕТ, И ПРЯНИКОВ (СТАРТУЕТ С 1-Й ВОЛНЫ)
 task.spawn(function()
     local coinCollect = Remotes and Remotes:FindFirstChild("CoinCollect")
     local gbCollect = Remotes and Remotes:FindFirstChild("GingerbreadCollect")
     
     while _G.NTD2_RunId == RunId and task.wait(1) do
         if Settings.AutoCollect and not handlingGift then
+            if not isGameLoaded() then continue end
             local w = getWaveSafe()
-            -- Ждём старта 1-й волны, чтобы карта успела полностью прогрузиться
-            if Settings.AutoGiftAbuse and w >= 15 then
-                continue
-            end
+            if Settings.AutoGiftAbuse and w >= 15 then continue end
 
             pcall(function()
                 local cam = Workspace.CurrentCamera
@@ -673,7 +780,6 @@ task.spawn(function()
 
                 local moved = false
 
-                -- А. Собираем обычные монеты
                 local coinIds = {}
                 for id, info in pairs(activeCoins) do
                     if os.clock() - info.time > 20 then
@@ -691,7 +797,6 @@ task.spawn(function()
                     coinCollect:FireServer(coinIds)
                 end
 
-                -- Б. Собираем пряники
                 local gbFolder = cam:FindFirstChild("GingerbreadDrops")
                 if gbFolder then
                     local gbIds = {}
@@ -711,7 +816,6 @@ task.spawn(function()
                     end
                 end
 
-                -- Возвращаем персонажа в воздух только если включен абуз подарков
                 if moved and Settings.AutoGiftAbuse then
                     root.CFrame = CFrame.new(AIR_SAFE_POS)
                     root.Anchored = true
@@ -721,15 +825,12 @@ task.spawn(function()
     end
 end)
 
--- 2. АБУЗ ПОДАРКА НА 15-Й ВОЛНЕ
 local trackedPresents = {}
-
 task.spawn(function()
     while _G.NTD2_RunId == RunId and task.wait(0.4) do
+        if not isGameLoaded() then continue end
         pcall(function()
             if not Settings.AutoGiftAbuse then
-                local root = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
-                if root then root.Anchored = false end
                 table.clear(trackedPresents)
                 return
             end
@@ -767,8 +868,6 @@ task.spawn(function()
 
                     if targetPart and root then
                         handlingGift = true
-                        
-                        -- Ждем в воздухе 24 сек (пока подарок лежит на земле, но еще не исчез)
                         while _G.NTD2_RunId == RunId and Settings.AutoGiftAbuse and bestItem and bestItem.Parent do
                             local age = os.clock() - newestTime
                             if age >= 24 then break end
@@ -780,7 +879,6 @@ task.spawn(function()
                             task.wait(0.5)
                         end
 
-                        -- Спускаемся и забираем подарок в руки
                         if bestItem and bestItem.Parent and LP.Character and LP.Character:FindFirstChild("HumanoidRootPart") then
                             updateStatus("Забираю подарок в руки!", C.Accent)
                             local r = LP.Character.HumanoidRootPart
@@ -791,8 +889,7 @@ task.spawn(function()
                             task.wait(0.5)
                         end
 
-                        -- Держим подарок в руках в воздухе 41 секунду
-                        for sec = 21, 1, -1 do
+                        for sec = 40, 1, -1 do
                             if _G.NTD2_RunId ~= RunId or not Settings.AutoGiftAbuse then break end
                             updateStatus("Держу подарок: сдача через " .. sec .. "с...", C.Green)
                             if LP.Character and LP.Character:FindFirstChild("HumanoidRootPart") then
@@ -803,7 +900,6 @@ task.spawn(function()
                             task.wait(1)
                         end
 
-                        -- Спускаемся на ёлку и сдаем подарок для победы
                         if _G.NTD2_RunId == RunId and Settings.AutoGiftAbuse and LP.Character and LP.Character:FindFirstChild("HumanoidRootPart") then
                             updateStatus("Сдаю подарок на ёлку!", C.Green)
                             local r = LP.Character.HumanoidRootPart
@@ -822,16 +918,60 @@ task.spawn(function()
         end)
     end
 end)
--- Поток авто-скорости x2
+
+-- РАЗДЕЛЬНАЯ ЛОГИКА ДЛЯ X2 И СОГЛАШЕНИЯ НА X3
 task.spawn(function()
-    while _G.NTD2_RunId == RunId and task.wait(2) do
-        if Remotes and Settings.AutoSpeed2x and Remotes:FindFirstChild("SpeedVote") then
-            pcall(function() Remotes.SpeedVote:InvokeServer("Propose", 2) end)
+    while _G.NTD2_RunId == RunId and task.wait(1) do
+        if Remotes and (Settings.AutoSpeed2x or Settings.AutoAccept3x) then
+            local sv = Remotes:FindFirstChild("SpeedVote")
+            local pGui = LP:FindFirstChild("PlayerGui")
+            local votePopupVisible = false
+
+            -- Проверяем, висит ли сейчас окно голосования за скорость
+            if pGui then
+                for _, btn in ipairs(pGui:GetDescendants()) do
+                    if (btn:IsA("TextButton") or btn:IsA("ImageButton")) and btn.Visible then
+                        local n = btn.Name:upper()
+                        local pName = btn.Parent and btn.Parent.Name:upper() or ""
+                        local lbl = btn:FindFirstChildWhichIsA("TextLabel")
+                        local txt = (btn:IsA("TextButton") and btn.Text or (lbl and lbl.Text or "")):upper()
+
+                        if n:find("SPEED") or n:find("VOTE") or pName:find("SPEED") or pName:find("VOTE") then
+                            if txt == "YES" or txt == "ACCEPT" or txt == "3X" or txt == "X3" or txt == "✓" or n:find("ACCEPT") or n:find("YES") then
+                                votePopupVisible = true
+                                if Settings.AutoAccept3x then
+                                    local getconns = genv.getconnections or getconnections
+                                    if getconns then
+                                        for _, c in ipairs(getconns(btn.MouseButton1Click)) do pcall(function() c:Fire() end) end
+                                        for _, c in ipairs(getconns(btn.Activated)) do pcall(function() c:Fire() end) end
+                                    end
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+
+            if sv then
+                pcall(function()
+                    -- Если включено соглашение на x3 — подтверждаем голосование
+                    if Settings.AutoAccept3x then
+                        sv:InvokeServer("Vote", true)
+                        sv:InvokeServer("Vote", 3)
+                    end
+                    -- Если включено x2 и сейчас не идёт голосование друга — предлагаем x2
+                    if Settings.AutoSpeed2x and not (Settings.AutoAccept3x and votePopupVisible) then
+                        sv:InvokeServer("Propose", 2)
+                        if not Settings.AutoAccept3x then
+                            sv:InvokeServer("Vote", true)
+                        end
+                    end
+                end)
+            end
         end
     end
 end)
 
--- Поток воспроизведения макроса
 task.spawn(function()
     while _G.NTD2_RunId == RunId and task.wait(1) do
         local st = genv.NTD2_RecState
@@ -847,14 +987,12 @@ task.spawn(function()
 
                     local waitTime = (step.t + 0.3) - (os.clock() - startTime)
                     if waitTime > 0 then
-                        updateStatus(string.format("Жду тайминг %d/%d (%.1fс)...", i, #actions, waitTime), C.SubText)
+                        updateStatus(string.format("Тайминг %d/%d (%.1fс)...", i, #actions, waitTime), C.SubText)
                         task.wait(waitTime)
                     end
 
                     local done = false
-                    local tries = 0
                     while not done and _G.NTD2_RunId == RunId and Settings.AutoPlay and not st.IsRecording do
-                        tries = tries + 1
                         local ok, res = pcall(function()
                             if step.act == "Place" and Remotes:FindFirstChild("PlaceTower") then
                                 return Remotes.PlaceTower:InvokeServer(step.slot, Vector3.new(step.x, step.y, step.z))
@@ -879,7 +1017,7 @@ task.spawn(function()
                         if ok and not noCash then
                             done = true
                         else
-                            updateStatus(string.format("Шаг %d/%d: жду (%s)", i, #actions, resStr:sub(1, 20)), C.Accent)
+                            updateStatus(string.format("Шаг %d/%d: жду (%s)", i, #actions, resStr:sub(1, 18)), C.Accent)
                             task.wait(0.8)
                         end
                     end
@@ -887,10 +1025,10 @@ task.spawn(function()
                         updateStatus(string.format("Шаг %d/%d выполнен", i, #actions), C.Green)
                     end
                 end
-                
+
                 st.IsPlaying = false
                 if _G.NTD2_RunId == RunId and Settings.AutoPlay then
-                    updateStatus("Макрос завершён. Жду финал...", C.Green)
+                    updateStatus("Макрос завершён • Жду финал", C.Green)
                     while _G.NTD2_RunId == RunId and Settings.AutoPlay and not st.IsRecording do
                         task.wait(2)
                     end
@@ -900,13 +1038,12 @@ task.spawn(function()
     end
 end)
 
--- Поток авто-завершения матча
 task.spawn(function()
     while _G.NTD2_RunId == RunId and task.wait(2) do
         if Settings.EndAction ~= "None" and Remotes then
             local pGui = LP:FindFirstChild("PlayerGui")
             local foundEndUI = false
-            
+
             if pGui then
                 for _, obj in ipairs(pGui:GetDescendants()) do
                     if obj:IsA("GuiObject") and obj.Visible then
@@ -914,12 +1051,12 @@ task.spawn(function()
                         if n:find("defeat") or n:find("victory") or n:find("result") or n:find("end") or n:find("reward") or n:find("summary") or n:find("gameover") then
                             foundEndUI = true
                         end
-                        
+
                         if obj:IsA("TextButton") or obj:IsA("ImageButton") then
                             local lbl = obj:FindFirstChildWhichIsA("TextLabel")
                             local txt = (obj:IsA("TextButton") and obj.Text or (lbl and lbl.Text or "")):upper()
                             local btnName = obj.Name:upper()
-                            
+
                             if (Settings.EndAction == "PlayAgain" and (txt:find("REPLAY") or txt:find("AGAIN") or btnName:find("REPLAY") or btnName:find("AGAIN")))
                             or (Settings.EndAction == "Lobby" and (txt:find("LOBBY") or txt:find("RETURN") or txt:find("EXIT") or btnName:find("LOBBY"))) then
                                 foundEndUI = true
@@ -933,7 +1070,7 @@ task.spawn(function()
                     end
                 end
             end
-            
+
             if foundEndUI then
                 updateStatus("Отправляю: " .. Settings.EndAction, C.Accent)
                 for _, remoteName in ipairs({"DefeatAction", "VictoryAction", "MatchAction", "EndAction"}) do
@@ -957,4 +1094,3 @@ task.spawn(function()
         end
     end
 end)
-
