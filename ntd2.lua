@@ -781,7 +781,7 @@ task.spawn(function()
                         end
 
                         -- Держим подарок в руках в воздухе 41 секунду
-                        for sec = 26, 1, -1 do
+                        for sec = 21, 1, -1 do
                             if _G.NTD2_RunId ~= RunId or not Settings.AutoGiftAbuse then break end
                             updateStatus("Держу подарок: сдача через " .. sec .. "с...", C.Green)
                             if LP.Character and LP.Character:FindFirstChild("HumanoidRootPart") then
