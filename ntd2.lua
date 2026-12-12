@@ -692,6 +692,8 @@ local function getWaveSafe()
 end
 
 local handlingGift = false
+local isCollectingCoins = false
+local isPlacingStep = false
 local battleStartedAt = nil
 
 local function isGameLoaded()
@@ -738,10 +740,11 @@ if Remotes and Remotes:FindFirstChild("CoinDrop") then
     end)
 end
 
+-- Удержание в воздухе до 15 волны (не мешает, когда идёт сбор монет!)
 task.spawn(function()
-    while _G.NTD2_RunId == RunId and task.wait(0.5) do
+    while _G.NTD2_RunId == RunId and task.wait(0.4) do
         if not isGameLoaded() then continue end
-        if Settings.AutoGiftAbuse and not handlingGift then
+        if Settings.AutoGiftAbuse and not handlingGift and not isCollectingCoins then
             local w = getWaveSafe()
             if w < 15 then
                 pcall(function()
@@ -758,12 +761,13 @@ task.spawn(function()
     end
 end)
 
+-- Сбор монет и пряников (временно ставит удержание в воздухе на паузу)
 task.spawn(function()
     local coinCollect = Remotes and Remotes:FindFirstChild("CoinCollect")
     local gbCollect = Remotes and Remotes:FindFirstChild("GingerbreadCollect")
     
-    while _G.NTD2_RunId == RunId and task.wait(1) do
-        if Settings.AutoCollect and not handlingGift then
+    while _G.NTD2_RunId == RunId and task.wait(1.5) do
+        if Settings.AutoCollect and not handlingGift and not isPlacingStep then
             if not isGameLoaded() then continue end
             local w = getWaveSafe()
             if Settings.AutoGiftAbuse and w >= 15 then continue end
@@ -778,6 +782,13 @@ task.spawn(function()
                 local presentsFolder = actorsFolder and actorsFolder:FindFirstChild("Presents")
                 local avoidPresents = Settings.AutoGiftAbuse and (w < 15)
 
+                local gbFolder = cam:FindFirstChild("GingerbreadDrops")
+                local hasCoins = next(activeCoins) ~= nil
+                local hasGb = gbFolder and #gbFolder:GetChildren() > 0
+
+                if not hasCoins and not hasGb then return end
+
+                isCollectingCoins = true
                 local moved = false
 
                 local coinIds = {}
@@ -788,7 +799,7 @@ task.spawn(function()
                         root.Anchored = false
                         root.CFrame = CFrame.new(info.pos)
                         moved = true
-                        task.wait(0.07)
+                        task.wait(0.08)
                         table.insert(coinIds, id)
                         activeCoins[id] = nil
                     end
@@ -797,7 +808,6 @@ task.spawn(function()
                     coinCollect:FireServer(coinIds)
                 end
 
-                local gbFolder = cam:FindFirstChild("GingerbreadDrops")
                 if gbFolder then
                     local gbIds = {}
                     for _, drop in ipairs(gbFolder:GetChildren()) do
@@ -806,7 +816,7 @@ task.spawn(function()
                             root.Anchored = false
                             root.CFrame = part.CFrame
                             moved = true
-                            task.wait(0.05)
+                            task.wait(0.06)
                             local id = tonumber(drop.Name) or drop:GetAttribute("Id") or drop:GetAttribute("ID")
                             if id then table.insert(gbIds, id) end
                         end
@@ -820,11 +830,12 @@ task.spawn(function()
                     root.CFrame = CFrame.new(AIR_SAFE_POS)
                     root.Anchored = true
                 end
+                isCollectingCoins = false
             end)
+            isCollectingCoins = false
         end
     end
 end)
-
 local trackedPresents = {}
 task.spawn(function()
     while _G.NTD2_RunId == RunId and task.wait(0.4) do
@@ -889,7 +900,7 @@ task.spawn(function()
                             task.wait(0.5)
                         end
 
-                        for sec = 40, 1, -1 do
+                        for sec = 26, 1, -1 do
                             if _G.NTD2_RunId ~= RunId or not Settings.AutoGiftAbuse then break end
                             updateStatus("Держу подарок: сдача через " .. sec .. "с...", C.Green)
                             if LP.Character and LP.Character:FindFirstChild("HumanoidRootPart") then
@@ -919,15 +930,14 @@ task.spawn(function()
     end
 end)
 
--- РАЗДЕЛЬНАЯ ЛОГИКА ДЛЯ X2 И СОГЛАШЕНИЯ НА X3
+-- Раздельная логика скорости (раз в 4 сек, чтобы не забивать канал)
 task.spawn(function()
-    while _G.NTD2_RunId == RunId and task.wait(1) do
+    while _G.NTD2_RunId == RunId and task.wait(4) do
         if Remotes and (Settings.AutoSpeed2x or Settings.AutoAccept3x) then
             local sv = Remotes:FindFirstChild("SpeedVote")
             local pGui = LP:FindFirstChild("PlayerGui")
             local votePopupVisible = false
 
-            -- Проверяем, висит ли сейчас окно голосования за скорость
             if pGui then
                 for _, btn in ipairs(pGui:GetDescendants()) do
                     if (btn:IsA("TextButton") or btn:IsA("ImageButton")) and btn.Visible then
@@ -954,12 +964,10 @@ task.spawn(function()
 
             if sv then
                 pcall(function()
-                    -- Если включено соглашение на x3 — подтверждаем голосование
                     if Settings.AutoAccept3x then
                         sv:InvokeServer("Vote", true)
                         sv:InvokeServer("Vote", 3)
                     end
-                    -- Если включено x2 и сейчас не идёт голосование друга — предлагаем x2
                     if Settings.AutoSpeed2x and not (Settings.AutoAccept3x and votePopupVisible) then
                         sv:InvokeServer("Propose", 2)
                         if not Settings.AutoAccept3x then
@@ -972,7 +980,7 @@ task.spawn(function()
     end
 end)
 
--- Воспроизведение макроса с защитой от вечного зависания на шаге
+-- Воспроизведение макроса (с блокировкой помех от сбора монет во время шага)
 task.spawn(function()
     while _G.NTD2_RunId == RunId and task.wait(1) do
         local st = genv.NTD2_RecState
@@ -994,9 +1002,9 @@ task.spawn(function()
 
                     local done = false
                     local tries = 0
-                    -- Максимум 15 попыток (~12 сек) на один шаг, чтобы макрос никогда не зависал навсегда
                     while not done and tries < 15 and _G.NTD2_RunId == RunId and Settings.AutoPlay and not st.IsRecording do
                         tries = tries + 1
+                        isPlacingStep = true
                         local ok, res = pcall(function()
                             if step.act == "Place" and Remotes:FindFirstChild("PlaceTower") then
                                 return Remotes.PlaceTower:InvokeServer(step.slot, Vector3.new(step.x, step.y, step.z))
@@ -1007,6 +1015,7 @@ task.spawn(function()
                             end
                             return nil
                         end)
+                        isPlacingStep = false
 
                         local resStr = type(res) == "table" and HttpService:JSONEncode(res) or tostring(res)
                         local low = resStr:lower()
@@ -1050,7 +1059,7 @@ task.spawn(function()
         if Settings.EndAction ~= "None" and Remotes then
             local pGui = LP:FindFirstChild("PlayerGui")
             local foundEndUI = false
-
+            
             if pGui then
                 for _, obj in ipairs(pGui:GetDescendants()) do
                     if obj:IsA("GuiObject") and obj.Visible then
@@ -1058,12 +1067,12 @@ task.spawn(function()
                         if n:find("defeat") or n:find("victory") or n:find("result") or n:find("end") or n:find("reward") or n:find("summary") or n:find("gameover") then
                             foundEndUI = true
                         end
-
+                        
                         if obj:IsA("TextButton") or obj:IsA("ImageButton") then
                             local lbl = obj:FindFirstChildWhichIsA("TextLabel")
                             local txt = (obj:IsA("TextButton") and obj.Text or (lbl and lbl.Text or "")):upper()
                             local btnName = obj.Name:upper()
-
+                            
                             if (Settings.EndAction == "PlayAgain" and (txt:find("REPLAY") or txt:find("AGAIN") or btnName:find("REPLAY") or btnName:find("AGAIN")))
                             or (Settings.EndAction == "Lobby" and (txt:find("LOBBY") or txt:find("RETURN") or txt:find("EXIT") or btnName:find("LOBBY"))) then
                                 foundEndUI = true
@@ -1077,9 +1086,14 @@ task.spawn(function()
                     end
                 end
             end
-
+            
             if foundEndUI then
                 updateStatus("Отправляю: " .. Settings.EndAction, C.Accent)
+                pcall(function()
+                    if LP.Character and LP.Character:FindFirstChild("HumanoidRootPart") then
+                        LP.Character.HumanoidRootPart.Anchored = false
+                    end
+                end)
                 for _, remoteName in ipairs({"DefeatAction", "VictoryAction", "MatchAction", "EndAction"}) do
                     local rem = Remotes:FindFirstChild(remoteName)
                     if rem then
