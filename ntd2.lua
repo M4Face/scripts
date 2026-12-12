@@ -1013,17 +1013,26 @@ task.spawn(function()
                         task.wait(waitTime)
                     end
 
-                    -- Ждём выполнения текущего шага без лимита попыток и без пропусков
+                    -- Ждём выполнения текущего шага (максимум 15 попыток / ~12 сек, чтобы не зависнуть на сбитом ID)
                     local done = false
-                    while not done and _G.NTD2_RunId == RunId and Settings.AutoPlay and not st.IsRecording do
+                    local tries = 0
+                    while not done and tries < 15 and _G.NTD2_RunId == RunId and Settings.AutoPlay and not st.IsRecording do
+                        tries = tries + 1
                         local sOk, resStr = tryExecuteStep(step)
                         if sOk then
                             done = true
                         else
-                            updateStatus(string.format("Жду выполнения %d/%d (%s)...", i, #actions, resStr:sub(1, 16)), C.Accent)
+                            updateStatus(string.format("Жду шаг %d/%d (%d/15): %s", i, #actions, tries, resStr:sub(1, 12)), C.Accent)
                             task.wait(0.8)
                         end
                     end
+
+                    if done then
+                        updateStatus(string.format("Шаг %d/%d выполнен", i, #actions), C.Green)
+                    else
+                        updateStatus(string.format("Шаг %d/%d пропущен (ошибка сервера)", i, #actions), C.Red)
+                    end
+
 
                     if done then
                         updateStatus(string.format("Шаг %d/%d выполнен", i, #actions), C.Green)
