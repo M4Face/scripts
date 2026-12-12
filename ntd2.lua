@@ -588,6 +588,12 @@ end
 
 local AIR_SAFE_POS = Vector3.new(243.57, 70, -10.94)
 local handlingGift = false
+local START_DELAY = 15 -- Сколько секунд ждать после запуска перед взлётом и сбором
+local ScriptStartTime = os.clock()
+
+local function isGameLoaded()
+    return (os.clock() - ScriptStartTime) >= START_DELAY
+end
 -- Проверка: реально ли началась игра (появились ли мобы или пошла 1+ волна)
 local function isGameLoaded()
     if getWaveSafe() >= 1 then return true end
