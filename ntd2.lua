@@ -697,26 +697,9 @@ local isPlacingStep = false
 local battleStartedAt = nil
 
 local function isGameLoaded()
-    local started = (getWaveSafe() >= 1)
-    if not started then
-        local g = Workspace:FindFirstChild("Game")
-        local a = g and g:FindFirstChild("Actors")
-        local e = a and a:FindFirstChild("Entities")
-        if e and #e:GetChildren() > 0 then
-            started = true
-        end
-    end
-
-    if started then
-        if not battleStartedAt then
-            battleStartedAt = os.clock()
-        end
-        return (os.clock() - battleStartedAt) >= 3
-    end
-
-    battleStartedAt = nil
-    return false
+    return getWaveSafe() >= 1
 end
+
 
 local function isNearAnyPresent(pos, presentsFolder)
     if not presentsFolder then return false end
@@ -1155,6 +1138,9 @@ task.spawn(function()
                     end
                 end
                 genv.NTD2_RecState.IsPlaying = false
+                currentWave = 0
+                battleStartedAt = nil
+                waveBadge.Text = "Волна: 0"
                 task.wait(5)
             end
         end
