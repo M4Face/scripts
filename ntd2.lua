@@ -1,5 +1,12 @@
 --!nocheck
-task.wait(2)
+if not game:IsLoaded() then game.Loaded:Wait() end
+task.wait(2.5)
+
+-- Если мы в лобби (нет папки Game с волнами и башнями) — скрипт не запускается и не крашит игру
+if not workspace:FindFirstChild("Game") then
+    return
+end
+
 
 local RunId = tostring(os.clock())
 _G.NTD2_RunId = RunId
@@ -24,22 +31,6 @@ local genv = (getgenv and getgenv()) or getfenv()
 local SCRIPT_URL = "https://githubusercontent.com"
 local TREE_POS = Vector3.new(251.649, 7.204, -5.193)
 local AIR_SAFE_POS = Vector3.new(243.57, 70, -10.94)
-
-if not _G.NTD2_TeleportHooked then
-    _G.NTD2_TeleportHooked = true
-    local qot = genv.queue_on_teleport or queue_on_teleport
-    if qot then
-        LP.OnTeleport:Connect(function(state)
-            if state == Enum.TeleportState.Started then
-                qot('loadstring(game:HttpGet("' .. SCRIPT_URL .. '"))()')
-            end
-        end)
-    end
-    LP.Idled:Connect(function()
-        VirtualUser:CaptureController()
-        VirtualUser:ClickButton2(Vector2.new(300, 300))
-    end)
-end
 
 local FOLDER = "NTD2_Macros"
 local CONFIG_FILE = FOLDER .. "/config.json"
@@ -125,7 +116,8 @@ if not genv.NTD2_HookInstalled then
     end)
 end
 
-local hookReady = genv.NTD2_HookInstalled == true
+
+local hookReady = true
 local updateStatus
 
 local function cleanName(name)
@@ -630,7 +622,7 @@ recBtn.MouseButton1Click:Connect(function()
 end)
 
 -- === ВКЛАДКА 2: ФАРМ И ИВЕНТ ===
-createSwitch(page2, "⚡ Авто-скорость x2 (Предлагать)", 0, "AutoSpeed2x")
+createSwitch(page2, "⚡ Авто-скорость x3 (Предлагать)", 0, "AutoSpeed2x")
 createSwitch(page2, "🚀 Авто-принятие x3 (Соглашаться)", 42, "AutoAccept3x")
 createSwitch(page2, "💰 Авто-сбор монет и пряников", 84, "AutoCollect")
 createSwitch(page2, "🎄 Абуз подарка на 15 волне (26с)", 126, "AutoGiftAbuse")
@@ -950,7 +942,7 @@ task.spawn(function()
                         sv:InvokeServer("Vote", 3)
                     end
                     if Settings.AutoSpeed2x and not (Settings.AutoAccept3x and votePopupVisible) then
-                        sv:InvokeServer("Propose", 2)
+                        sv:InvokeServer("Propose", 3)
                         if not Settings.AutoAccept3x then
                             sv:InvokeServer("Vote", true)
                         end
@@ -1013,24 +1005,24 @@ task.spawn(function()
                         task.wait(waitTime)
                     end
 
-                    -- Ждём выполнения текущего шага (максимум 15 попыток / ~12 сек, чтобы не зависнуть на сбитом ID)
+                    -- Бесконечное ожидание выполнения текущего шага без спама попытками в UI
                     local done = false
-                    local tries = 0
-                    while not done and tries < 15 and _G.NTD2_RunId == RunId and Settings.AutoPlay and not st.IsRecording do
-                        tries = tries + 1
-                        local sOk, resStr = tryExecuteStep(step)
+                    local statusShown = false
+                    while not done and _G.NTD2_RunId == RunId and Settings.AutoPlay and not st.IsRecording do
+                        local sOk = tryExecuteStep(step)
                         if sOk then
                             done = true
                         else
-                            updateStatus(string.format("Жду шаг %d/%d (%d/15): %s", i, #actions, tries, resStr:sub(1, 12)), C.Accent)
+                            if not statusShown then
+                                updateStatus(string.format("Выполняю шаг %d/%d...", i, #actions), C.Accent)
+                                statusShown = true
+                            end
                             task.wait(0.8)
                         end
                     end
 
                     if done then
                         updateStatus(string.format("Шаг %d/%d выполнен", i, #actions), C.Green)
-                    else
-                        updateStatus(string.format("Шаг %d/%d пропущен (ошибка сервера)", i, #actions), C.Red)
                     end
 
 
@@ -1085,38 +1077,30 @@ task.spawn(function()
             end
             
             if foundEndUI then
-                -- Полная очистка памяти перед следующим раундом (убирает лаги после 50+ каток)
-                table.clear(activeCoins)
-                table.clear(trackedPresents)
-                handlingGift = false
-                isCollectingCoins = false
-                isPlacingStep = false
                 updateStatus("Отправляю: " .. Settings.EndAction, C.Accent)
                 pcall(function()
                     if LP.Character and LP.Character:FindFirstChild("HumanoidRootPart") then
                         LP.Character.HumanoidRootPart.Anchored = false
                     end
                 end)
-                for _, remoteName in ipairs({"DefeatAction", "VictoryAction", "MatchAction", "EndAction"}) do
-                    local rem = Remotes:FindFirstChild(remoteName)
-                    if rem then
-                        local actionsToTry = (Settings.EndAction == "PlayAgain") and {"PlayAgain", "Replay", "Restart", "Retry"} or {Settings.EndAction}
-                        for _, actStr in ipairs(actionsToTry) do
-                            pcall(function()
-                                if rem:IsA("RemoteFunction") then
-                                    rem:InvokeServer(actStr)
-                                elseif rem:IsA("RemoteEvent") then
-                                    rem:FireServer(actStr)
-                                end
-                            end)
-                        end
+
+                local rem = Remotes:FindFirstChild("DefeatAction") or Remotes:FindFirstChild("VictoryAction")
+                if rem then
+                    if Settings.EndAction == "PlayAgain" then
+                        pcall(function() rem:InvokeServer("PlayAgain") end)
+                        pcall(function() rem:InvokeServer("Replay") end)
+                    else
+                        pcall(function() rem:InvokeServer(Settings.EndAction) end)
                     end
                 end
+
                 genv.NTD2_RecState.IsPlaying = false
                 currentWave = 0
                 battleStartedAt = nil
                 waveBadge.Text = "Волна: 0"
-                task.wait(5)
+                table.clear(activeCoins)
+                table.clear(trackedPresents)
+                task.wait(8)
             end
         end
     end
