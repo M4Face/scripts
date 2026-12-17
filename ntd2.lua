@@ -14,7 +14,7 @@ if not workspace:FindFirstChild("Game") then
     return
 end
 
-
+local ScriptBootTime = os.clock()
 local RunId = tostring(os.clock())
 _G.NTD2_RunId = RunId
 
@@ -1075,6 +1075,10 @@ task.spawn(function()
                     end
                 end
             end
+            -- Не закрываем интерфейс в первые 20 секунд после запуска и пока на карте идут мобы!
+            if (os.clock() - ScriptBootTime) < 20 or isGameLoaded() then
+                foundEndScreen = false
+            end
 
             if foundEndScreen then
                 updateStatus("Конец матча -> " .. Settings.EndAction, C.Accent)
@@ -1083,14 +1087,6 @@ task.spawn(function()
                         LP.Character.HumanoidRootPart.Anchored = false
                     end
                 end)
-
-                local qot = (getgenv and getgenv().queue_on_teleport) or queue_on_teleport
-                if qot then
-                    local url = "https://raw.githubusercontent.com/M4Face/scripts/refs/heads/main/ntd2.lua"
-                    pcall(function()
-                        qot('task.wait(6.5); loadstring(game:HttpGet("' .. url .. '"))()')
-                    end)
-                end
                 -- 2. В КОНЦЕ МАТЧА (перед rem:InvokeServer) — чистая выгрузка перед телепортом:
                 _G.NTD2_RunId = nil
                 pcall(function()
