@@ -1085,32 +1085,12 @@ task.spawn(function()
                     end
                 end)
 
-                local qot = (getgenv and getgenv().queue_on_teleport) or queue_on_teleport
-                if qot then
-                    local url = "https://raw.githubusercontent.com/M4Face/scripts/refs/heads/main/ntd2.lua"
-                    pcall(function()
-                        qot('task.wait(6.5); loadstring(game:HttpGet("' .. url .. '"))()')
-                    end)
-                end
-
-
                 local rem = Remotes:FindFirstChild("DefeatAction") or Remotes:FindFirstChild("VictoryAction")
                 if rem then
                     pcall(function() rem:InvokeServer(Settings.EndAction) end)
                     if Settings.EndAction == "PlayAgain" then
                         pcall(function() rem:InvokeServer("Replay") end)
                     end
-                end
-
-                -- Если кнопка на экране — пробуем активировать её стандартным способом
-                if targetBtn then
-                    pcall(function()
-                        local vim = game:GetService("VirtualInputManager")
-                        local pos = targetBtn.AbsolutePosition + (targetBtn.AbsoluteSize / 2)
-                        vim:SendMouseButtonEvent(pos.X, pos.Y, 0, true, game, 1)
-                        task.wait(0.05)
-                        vim:SendMouseButtonEvent(pos.X, pos.Y, 0, false, game, 1)
-                    end)
                 end
 
                 genv.NTD2_RecState.IsPlaying = false
