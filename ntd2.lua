@@ -1123,3 +1123,15 @@ task.spawn(function()
         end
     end
 end)
+-- Проверка количества игроков (кик если 2 человека, игнор если > 4)
+task.spawn(function()
+    while _G.NTD2_RunId == RunId and task.wait(2) do
+        local totalPlayers = #Players:GetPlayers()
+        if LP and LP.Name:lower() == "m4face" then
+            if totalPlayers == 2 then
+                LP:Kick("На сервере обнаружен второй игрок (2/2).")
+                break
+            end
+        end
+    end
+end)
