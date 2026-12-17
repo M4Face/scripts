@@ -1,6 +1,148 @@
---!nocheck
+
+task.spawn(function()
+
 if not game:IsLoaded() then game.Loaded:Wait() end
-task.wait(2.5)
+task.wait(0.5)
+
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
+
+-- Бесконечный цикл проверки каждые 2 секунды
+task.spawn(function()
+    while true do
+        local otherPlayersCount = 0
+        
+        for _, player in ipairs(Players:GetPlayers()) do
+            -- Явно пропускаем твой аккаунт
+            if player ~= LocalPlayer then
+                otherPlayersCount = otherPlayersCount + 1
+            end
+        end
+        
+        -- 0 других (только ты) -> не кикает
+        -- 1 другой (ты + 1 человек = 2) -> КИКАЕТ
+        -- 2 и более других (3+ человек) -> не кикает
+        if otherPlayersCount == 1 then
+            LocalPlayer:Kick("Обнаружен 1 посторонний игрок (всего на сервере: 2). Выход...")
+            break
+        end
+        
+        task.wait(2)
+    end
+end)
+
+end)
+
+task.wait(1.5)
+
+task.spawn(function()
+
+if not game:IsLoaded() then game.Loaded:Wait() end
+task.wait(5)
+
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local CoreGui = game:GetService("CoreGui")
+
+local TOGGLE_KEY = Enum.KeyCode.RightControl -- Клавиша для переключения
+local BLACK_SCREEN_FPS = 40 -- Лимит FPS при черном экране
+local NORMAL_FPS = 200 -- Лимит FPS при обычном экране (можно поставить 240 или 999)
+
+local isEnabled = true
+
+-- Удаляем старый GUI, если скрипт запущен повторно
+local oldGui = CoreGui:FindFirstChild("BlackScreenOverlay")
+if oldGui then
+    oldGui:Destroy()
+end
+
+-- Создаем интерфейс
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "BlackScreenOverlay"
+screenGui.IgnoreGuiInset = true
+screenGui.DisplayOrder = 999999
+screenGui.ResetOnSpawn = false
+screenGui.Parent = CoreGui
+
+local background = Instance.new("Frame")
+background.Name = "Background"
+background.Size = UDim2.new(1, 0, 1, 0)
+background.BackgroundColor3 = Color3.new(0, 0, 0)
+background.BorderSizePixel = 0
+background.Visible = isEnabled
+background.Parent = screenGui
+
+local label = Instance.new("TextLabel")
+label.Name = "StatusLabel"
+label.Size = UDim2.new(1, 0, 1, 0)
+label.BackgroundTransparency = 1
+label.Text = "Black Screen Enabled."
+label.TextColor3 = Color3.new(1, 1, 1)
+label.TextSize = 28
+label.Font = Enum.Font.SourceSans
+label.Parent = background
+
+local toggleBtn = Instance.new("TextButton")
+toggleBtn.Name = "ToggleBtn"
+toggleBtn.Size = UDim2.new(0, 110, 0, 30)
+toggleBtn.Position = UDim2.new(1, -120, 0, 10)
+toggleBtn.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+toggleBtn.TextColor3 = Color3.new(1, 1, 1)
+toggleBtn.TextSize = 14
+toggleBtn.Font = Enum.Font.SourceSans
+toggleBtn.Text = "Toggle Black"
+toggleBtn.Parent = screenGui
+
+-- Функция переключения черного экрана, 3D-рендера и FPS
+local function setBlackScreen(state)
+    isEnabled = state
+    background.Visible = isEnabled
+    
+    pcall(function()
+        RunService:Set3dRenderingEnabled(not isEnabled)
+    end)
+    
+    if setfpscap then
+        pcall(function()
+            setfpscap(isEnabled and BLACK_SCREEN_FPS or NORMAL_FPS)
+        end)
+    end
+end
+
+-- Применяем сразу при загрузке
+setBlackScreen(true)
+
+-- Защита от сброса лимита FPS самой игрой (на случай телепортов или подгрузок)
+task.spawn(function()
+    while task.wait(5) do
+        if isEnabled and setfpscap then
+            pcall(function()
+                setfpscap(BLACK_SCREEN_FPS)
+            end)
+        end
+    end
+end)
+
+-- Переключение по кнопке
+toggleBtn.MouseButton1Click:Connect(function()
+    setBlackScreen(not isEnabled)
+end)
+
+-- Переключение по клавише (RightCtrl)
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+    if not gameProcessed and input.KeyCode == TOGGLE_KEY then
+        setBlackScreen(not isEnabled)
+    end
+end)
+
+end)
+
+task.wait(1)
+
+-- Дальше идёт код твоего основного скрипта s1.lua
+
+if not game:IsLoaded() then game.Loaded:Wait() end
+task.wait(1.75)
 
 -- Если мы в лобби (нет папки Game с волнами и башнями) — скрипт не запускается и не крашит игру
 if not workspace:FindFirstChild("Game") then
@@ -1043,41 +1185,42 @@ task.spawn(function()
     end
 end)
 
+-- Безопасный авто-финал матча (не убивает макрос во время боя)
 task.spawn(function()
-    while _G.NTD2_RunId == RunId and task.wait(2) do
+    while _G.NTD2_RunId == RunId and task.wait(2.5) do
         if Settings.EndAction ~= "None" and Remotes then
             local pGui = LP:FindFirstChild("PlayerGui")
-            local foundEndUI = false
-            
+            local targetBtn = nil
+            local foundEndScreen = false
+
             if pGui then
                 for _, obj in ipairs(pGui:GetDescendants()) do
                     if obj:IsA("GuiObject") and obj.Visible then
                         local n = obj.Name:lower()
-                        if n:find("defeat") or n:find("victory") or n:find("result") or n:find("end") or n:find("reward") or n:find("summary") or n:find("gameover") then
-                            foundEndUI = true
+                        -- Ищем только явные экраны победы или поражения
+                        if n == "defeat" or n == "victory" or n == "defeatscreen" or n == "victoryscreen" or n == "endscreen" or n == "gameresults" then
+                            foundEndScreen = true
                         end
-                        
+
                         if obj:IsA("TextButton") or obj:IsA("ImageButton") then
                             local lbl = obj:FindFirstChildWhichIsA("TextLabel")
                             local txt = (obj:IsA("TextButton") and obj.Text or (lbl and lbl.Text or "")):upper()
                             local btnName = obj.Name:upper()
-                            
-                            if (Settings.EndAction == "PlayAgain" and (txt:find("REPLAY") or txt:find("AGAIN") or btnName:find("REPLAY") or btnName:find("AGAIN")))
-                            or (Settings.EndAction == "Lobby" and (txt:find("LOBBY") or txt:find("RETURN") or txt:find("EXIT") or btnName:find("LOBBY"))) then
-                                foundEndUI = true
-                                local getconns = genv.getconnections or getconnections
-                                if getconns then
-                                    for _, c in ipairs(getconns(obj.MouseButton1Click)) do pcall(function() c:Fire() end) end
-                                    for _, c in ipairs(getconns(obj.Activated)) do pcall(function() c:Fire() end) end
-                                end
+
+                            if Settings.EndAction == "PlayAgain" and (txt:find("PLAY AGAIN") or txt:find("REPLAY") or btnName:find("PLAYAGAIN") or btnName:find("REPLAY")) then
+                                foundEndScreen = true
+                                targetBtn = obj
+                            elseif Settings.EndAction == "Lobby" and (txt == "LOBBY" or txt:find("RETURN TO LOBBY") or btnName == "LOBBY") then
+                                foundEndScreen = true
+                                targetBtn = obj
                             end
                         end
                     end
                 end
             end
-            
-            if foundEndUI then
-                updateStatus("Отправляю: " .. Settings.EndAction, C.Accent)
+
+            if foundEndScreen then
+                updateStatus("Конец матча -> " .. Settings.EndAction, C.Accent)
                 pcall(function()
                     if LP.Character and LP.Character:FindFirstChild("HumanoidRootPart") then
                         LP.Character.HumanoidRootPart.Anchored = false
@@ -1086,21 +1229,29 @@ task.spawn(function()
 
                 local rem = Remotes:FindFirstChild("DefeatAction") or Remotes:FindFirstChild("VictoryAction")
                 if rem then
+                    pcall(function() rem:InvokeServer(Settings.EndAction) end)
                     if Settings.EndAction == "PlayAgain" then
-                        pcall(function() rem:InvokeServer("PlayAgain") end)
                         pcall(function() rem:InvokeServer("Replay") end)
-                    else
-                        pcall(function() rem:InvokeServer(Settings.EndAction) end)
                     end
+                end
+
+                -- Если кнопка на экране — пробуем активировать её стандартным способом
+                if targetBtn then
+                    pcall(function()
+                        local vim = game:GetService("VirtualInputManager")
+                        local pos = targetBtn.AbsolutePosition + (targetBtn.AbsoluteSize / 2)
+                        vim:SendMouseButtonEvent(pos.X, pos.Y, 0, true, game, 1)
+                        task.wait(0.05)
+                        vim:SendMouseButtonEvent(pos.X, pos.Y, 0, false, game, 1)
+                    end)
                 end
 
                 genv.NTD2_RecState.IsPlaying = false
                 currentWave = 0
-                battleStartedAt = nil
                 waveBadge.Text = "Волна: 0"
                 table.clear(activeCoins)
                 table.clear(trackedPresents)
-                task.wait(8)
+                task.wait(6)
             end
         end
     end
