@@ -1,3 +1,15 @@
+local qot = (getgenv and getgenv().queue_on_teleport) or queue_on_teleport
+if qot and not _G.NTD2_AutoReload then
+    _G.NTD2_AutoReload = true
+    local base = "https://raw.githubusercontent.com/M4Face/scripts/refs/heads/main/ntd2.lua?t="
+    qot([[
+        if not game:IsLoaded() then game.Loaded:Wait() end
+        task.wait(10)
+        pcall(function()
+            loadstring(game:HttpGet("]] .. base .. [[" .. tostring(os.time())))()
+        end)
+    ]])
+end
 
 task.spawn(function()
 
