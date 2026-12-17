@@ -1,3 +1,10 @@
+-- 1. В САМЫЙ ВЕРХ ФАЙЛА (строки 1-5) — регистрация автозапуска заранее:
+local qot = (getgenv and getgenv().queue_on_teleport) or queue_on_teleport
+if qot and not _G.NTD2_Queued then
+    _G.NTD2_Queued = true
+    local u = "https://raw.githubusercontent.com/M4Face/scripts/refs/heads/main/ntd2.lua"
+    qot('task.wait(8); loadstring(game:HttpGet("' .. u .. '"))()')
+end
 
 if not game:IsLoaded() then game.Loaded:Wait() end
 task.wait(1.75)
@@ -903,7 +910,7 @@ task.spawn(function()
     end
 end)
 
--- Раздельная логика скорости (раз в 4 сек, чтобы не забивать канал)
+-- Раздельная логика скорости без getconnections (безопасно для телепортации)
 task.spawn(function()
     while _G.NTD2_RunId == RunId and task.wait(4) do
         if Remotes and (Settings.AutoSpeed2x or Settings.AutoAccept3x) then
@@ -922,13 +929,6 @@ task.spawn(function()
                         if n:find("SPEED") or n:find("VOTE") or pName:find("SPEED") or pName:find("VOTE") then
                             if txt == "YES" or txt == "ACCEPT" or txt == "3X" or txt == "X3" or txt == "✓" or n:find("ACCEPT") or n:find("YES") then
                                 votePopupVisible = true
-                                if Settings.AutoAccept3x then
-                                    local getconns = genv.getconnections or getconnections
-                                    if getconns then
-                                        for _, c in ipairs(getconns(btn.MouseButton1Click)) do pcall(function() c:Fire() end) end
-                                        for _, c in ipairs(getconns(btn.Activated)) do pcall(function() c:Fire() end) end
-                                    end
-                                end
                             end
                         end
                     end
@@ -942,7 +942,7 @@ task.spawn(function()
                         sv:InvokeServer("Vote", 3)
                     end
                     if Settings.AutoSpeed2x and not (Settings.AutoAccept3x and votePopupVisible) then
-                        sv:InvokeServer("Propose", 3)
+                        sv:InvokeServer("Propose", 2)
                         if not Settings.AutoAccept3x then
                             sv:InvokeServer("Vote", true)
                         end
@@ -952,7 +952,6 @@ task.spawn(function()
         end
     end
 end)
-
 -- Воспроизведение макроса: строго последовательное ожидание выполнения каждого шага
 task.spawn(function()
     while _G.NTD2_RunId == RunId and task.wait(1) do
@@ -1085,6 +1084,22 @@ task.spawn(function()
                     end
                 end)
 
+                local qot = (getgenv and getgenv().queue_on_teleport) or queue_on_teleport
+                if qot then
+                    local url = "https://raw.githubusercontent.com/M4Face/scripts/refs/heads/main/ntd2.lua"
+                    pcall(function()
+                        qot('task.wait(6.5); loadstring(game:HttpGet("' .. url .. '"))()')
+                    end)
+                end
+                -- 2. В КОНЦЕ МАТЧА (перед rem:InvokeServer) — чистая выгрузка перед телепортом:
+                _G.NTD2_RunId = nil
+                pcall(function()
+                if game:GetService("CoreGui"):FindFirstChild("NTD2_ProUI") then
+               game:GetService("CoreGui").NTD2_ProUI:Destroy()
+               end
+            end)
+    task.wait(0.3)
+
                 local rem = Remotes:FindFirstChild("DefeatAction") or Remotes:FindFirstChild("VictoryAction")
                 if rem then
                     pcall(function() rem:InvokeServer(Settings.EndAction) end)
@@ -1092,25 +1107,6 @@ task.spawn(function()
                         pcall(function() rem:InvokeServer("Replay") end)
                     end
                 end
-
-                genv.NTD2_RecState.IsPlaying = false
-                currentWave = 0
-                waveBadge.Text = "Волна: 0"
-                table.clear(activeCoins)
-                table.clear(trackedPresents)
-                task.wait(6)
-            end
-        end
-    end
-end)
--- Проверка количества игроков (кик если 2 человека, игнор если > 4)
-task.spawn(function()
-    while _G.NTD2_RunId == RunId and task.wait(2) do
-        local totalPlayers = #Players:GetPlayers()
-        if LP and LP.Name:lower() == "m4face" then
-            if totalPlayers == 2 then
-                LP:Kick("На сервере обнаружен второй игрок (2/2).")
-                break
             end
         end
     end
